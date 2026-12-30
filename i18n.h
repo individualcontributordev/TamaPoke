@@ -109,5 +109,7 @@ void setLang(Lang l);        // cambia y persiste el idioma
 
 const char *moveNoteText(uint8_t note);   // MoveNote
 const char *newMoveText(uint8_t part);
+const char *homeText(uint8_t part);       // 0 battle, 1 train, 2 bag
+const char *bagText(uint8_t part);        // 0 evolve, 1 not for this one, 2 not ready, 3 tap to use
 const char *stoneName(uint8_t stone);  // 1..6
 const char *stoneNeedText(uint8_t stone);  // "NEEDS ...", 7 = any stone

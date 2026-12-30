@@ -108,6 +108,10 @@ the cadence filter confirms real rhythmic steps. Single bumps are rejected.
 ## Basic controls
 
 - Tap the Pokémon: pet it and play its synthetic chirp in the full sound mode.
+- **BATTLE** (left): fight a wild Pokémon straight away.
+- **TRAIN** (right): the punching bag, for strength.
+- **BAG** (above the bottom buttons): your expedition items and evolution
+  stones. Tap an item to use it, or a stone to evolve a Pokémon that needs it.
 - Swipe sideways: Pokédex/gallery.
 - Swipe up: Profile, Personality, Daily, Box, Battle, Medals, Progress,
   Expedition and Steps/Trail cards.
@@ -246,7 +250,8 @@ Move and learnset data come from
 Fire, Water, Thunder, Leaf, Moon and Sun stones evolve the Pokémon that need
 them in Generations 1 to 3. Every third battle win gives one, preferring a stone
 your current Pokémon can use. Stones are kept between Pokémon (up to 9 of each)
-and are shown on the PROGRESS card. No level is needed; the stone is used up.
+and are kept in the BAG and on the PROGRESS card. No level is needed; the stone
+is used up.
 
 ## Cori and Coralyn
 

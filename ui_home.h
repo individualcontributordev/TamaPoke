@@ -340,7 +340,7 @@ void drawSleepZ(uint32_t now) {
 
 void drawPoops() {
   for (int i = 0; i < pet.poops; i++) {
-    drawMap(SPR_POOP, 32, 36 + i * 46, 252, 2, false);
+    drawMap(SPR_POOP, 32, 36 + i * 46, 270, 2, false);  // below the battle button
   }
 }
 
@@ -382,6 +382,67 @@ void drawButtons() {
       gfx->fillRect(bx - 1, by + 2, 2, 2, UI_WHITE);
     }
   }
+}
+
+// ---------- shortcuts: battle and train at the sides, bag on the dock ----------
+
+enum HomeAction : int8_t { HOME_NONE = -1, HOME_BATTLE = 0, HOME_TRAIN, HOME_BAG };
+
+#define SIDE_CY 214
+#define SIDE_R 29
+#define BATTLE_CX 52
+#define TRAIN_CX 414
+#define BAG_W 92
+#define BAG_Y 342
+#define BAG_H 29
+
+HomeAction homeButtonAt(int x, int y) {
+  if (x >= CX - BAG_W / 2 && x <= CX + BAG_W / 2 && y >= BAG_Y - 2 && y <= BAG_Y + BAG_H + 2) return HOME_BAG;
+  if (y < SIDE_CY - SIDE_R - 6 || y > SIDE_CY + SIDE_R + 22) return HOME_NONE;
+  if (abs(x - BATTLE_CX) <= SIDE_R + 10) return HOME_BATTLE;
+  if (abs(x - TRAIN_CX) <= SIDE_R + 10) return HOME_TRAIN;
+  return HOME_NONE;
+}
+
+static void drawSideButton(int cx, uint16_t color, const char *label) {
+  gfx->fillCircle(cx, SIDE_CY + 3, SIDE_R, lerp565(color, 0, 1, 4));
+  gfx->fillCircle(cx, SIDE_CY, SIDE_R, color);
+  gfx->drawCircle(cx, SIDE_CY, SIDE_R, UI_WHITE);
+  int w = (int)strlen(label) * 12 + 12, y = SIDE_CY + SIDE_R + 6;
+  int x = cx - w / 2;
+  if (x < 4) x = 4;
+  if (x > 462 - w) x = 462 - w;
+  gfx->fillRoundRect(x, y, w, 20, 10, panelColor());
+  gfx->setTextColor(inkColor());
+  gfx->setTextSize(2);
+  gfx->setCursor(x + 6, y + 3);
+  gfx->print(label);
+}
+
+void drawHomeButtons() {
+  const bool off = pet.sleeping;  // no battles or training while asleep
+  const uint16_t grey = C565(0x55, 0x5e, 0x78);
+  drawSideButton(BATTLE_CX, off ? grey : UI_BAR_BAD, homeText(0));
+  // a Poke Ball
+  gfx->fillCircle(BATTLE_CX, SIDE_CY, 15, UI_WHITE);
+  gfx->fillArc(BATTLE_CX, SIDE_CY, 15, 0, 180, 360, off ? grey : UI_BAR_BAD);
+  gfx->fillRect(BATTLE_CX - 15, SIDE_CY - 1, 31, 3, INK_K);
+  gfx->drawCircle(BATTLE_CX, SIDE_CY, 15, INK_K);
+  gfx->fillCircle(BATTLE_CX, SIDE_CY, 5, INK_K);
+  gfx->fillCircle(BATTLE_CX, SIDE_CY, 3, UI_WHITE);
+
+  drawSideButton(TRAIN_CX, off ? grey : C565(0x4a, 0x78, 0xc8), homeText(1));
+  // a dumbbell
+  gfx->fillRect(TRAIN_CX - 11, SIDE_CY - 3, 22, 6, UI_WHITE);
+  gfx->fillRoundRect(TRAIN_CX - 17, SIDE_CY - 11, 8, 22, 3, UI_WHITE);
+  gfx->fillRoundRect(TRAIN_CX + 9, SIDE_CY - 11, 8, 22, 3, UI_WHITE);
+
+  const char *bag = homeText(2);
+  gfx->fillRoundRect(CX - BAG_W / 2, BAG_Y, BAG_W, BAG_H, 14, C565(0xd0, 0x8a, 0x30));
+  gfx->setTextColor(UI_WHITE);
+  gfx->setTextSize(2);
+  gfx->setCursor(CX - (int)strlen(bag) * 6, BAG_Y + 8);
+  gfx->print(bag);
 }
 
 // ---------- feed menu ----------

@@ -1,0 +1,37 @@
+# Home shortcuts (battle, train, bag) and a region filter in the Pokedex
+expect starter=1 egg=1 region=255
+tap 133 165          # Kanto
+tap 233 220
+tap 233 233
+tap 233 233
+tap 233 233
+wait 8000
+species 37           # Vulpix
+wait 500
+shot 40_home
+stone 1 1
+tap 233 356          # bag
+wait 500
+shot 41_bag
+tap 114 223          # fire stone
+wait 500
+shot 42_bag_stone
+tap 233 410          # close
+tap 52 214           # battle
+wait 500
+shot 43_battle_shortcut
+tap 233 125          # run
+wait 500
+tap 414 214          # train
+wait 500
+shot 44_train_shortcut
+tap 233 40           # quit
+wait 500
+swipe 330 233 130 233    # pokedex
+wait 500
+tap 190 80           # Kanto filter
+wait 500
+shot 45_dex_kanto
+tap 350 80           # Hoenn
+wait 500
+shot 46_dex_hoenn

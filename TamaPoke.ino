@@ -90,6 +90,7 @@ char nameBuf[12] = "";
 uint8_t nameLen = 0;
 #define CARD_COUNT 10
 #define CARD_RAISED 9  // released Pokemon; the only page reachable without a hatched one
+#define CARD_BAG 10    // opened from the home screen, not part of the swipe pages
 #define RELEASE_HOLD_MS 30000UL
 #define RAISED_PER_PAGE 5
 uint32_t releaseHeldMs = 0;  // how long the current release hold has lasted
@@ -1131,6 +1132,7 @@ void onSwipe(int dir) {
   if (cardOpen) {  // dentro de la ficha: cambiar paginas
     if (pet.isEgg()) return;
     raisedSel = -1;
+    if (cardPage == CARD_BAG) return;
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     uint8_t old = cardPage;
     cardPage = p < 0 ? 0 : (p >= CARD_COUNT ? CARD_COUNT - 1 : p);
@@ -1328,6 +1330,8 @@ void onTap(int16_t x, int16_t y) {
       startSack();
     } else if (cardPage == CARD_RAISED) {
       raisedTap(x, y);
+    } else if (cardPage == CARD_BAG) {
+      bagTap(x, y);
     } else if (cardPage == 7) {
       expeditionCardTap(x, y);
     } else if (y >= 400) {
@@ -1489,6 +1493,18 @@ void onTap(int16_t x, int16_t y) {
       }
       return;
     }
+  }
+  switch (homeButtonAt(x, y)) {
+    case HOME_BATTLE:
+      if (pet.sleeping) sfxPlay(SFX_DENY);
+      else startBattle();
+      return;
+    case HOME_TRAIN:
+      if (pet.sleeping) sfxPlay(SFX_DENY);
+      else startSack();
+      return;
+    case HOME_BAG: openBag(); return;
+    default: break;
   }
   // tocar al bicho = caricia
   if (inPetZone(x, y)) {
@@ -1660,6 +1676,7 @@ void render() {
     drawExpeditionHud();
     drawDock();  // bottom panel: clean base for the buttons over the scene
     drawButtons();
+    drawHomeButtons();
     drawCelebration();
     drawPetEvent();
     if (gameMenuOpen) drawGameMenu();
@@ -4388,6 +4405,103 @@ void renderCardRaised() {
   }
 }
 
+// ---------- bag: items and evolution stones ----------
+
+uint8_t bagStone = 0;            // stone the player tapped, 0 = none
+const char *bagNote = nullptr;   // why it cannot be used
+
+void openBag() {
+  cardOpen = true;
+  cardPage = CARD_BAG;
+  expeditionTrainChoiceOpen = false;
+  bagStone = 0;
+  bagNote = nullptr;
+  cardDirty = true;
+  lockTouchBrief();
+  sfxPlay(SFX_MENU);
+}
+
+// The form the current Pokemon would take with a stone, 0 if it does not use it.
+int16_t stoneTarget(uint8_t stone) {
+  for (uint8_t i = 0; i < pet.evolutionOptionCount(); i++) {
+    int16_t to = pet.evolutionOption(i);
+    if (to >= 1 && pet.stoneFor(to) == stone) return to;
+  }
+  return 0;
+}
+
+void renderBag() {
+  kTitle(homeText(2), K_GOLD);
+  drawExpeditionItem(58, 78, EXP_ITEM_SNACK);
+  drawExpeditionItem(236, 78, EXP_ITEM_ENERGY);
+  drawExpeditionItem(58, 136, EXP_ITEM_CARE);
+  drawExpeditionItem(236, 136, EXP_ITEM_TRAIN);
+  static const uint16_t GEM[STONE_COUNT] = { 0xEA87, 0x3D5F, 0xFEA0, 0x4DA9, 0x9CDF, 0xFC40 };
+  for (uint8_t i = 0; i < STONE_COUNT; i++) {
+    int x = 58 + (i % 3) * 119, y = 198 + (i / 3) * 56;
+    uint8_t n = pet.stoneCount(i + 1);
+    kPanelRect(x, y, 112, 50, 14, n ? 0 : kGhost());
+    gfx->fillCircle(x + 24, y + 25, 12, n ? GEM[i] : kEdge());
+    if (bagStone == i + 1) gfx->drawRoundRect(x + 2, y + 2, 108, 46, 13, K_GOLD);
+    char count[5];
+    snprintf(count, sizeof(count), "x%u", n);
+    kText(count, x + 48, y + 18, 2, n ? kInk() : kSub());
+  }
+  if (bagStone) {
+    kTextC(stoneName(bagStone), CX, 314, 2, kInk(), 300);
+    if (bagNote) kTextC(bagNote, CX, 346, 2, kSub(), 300);
+    else {
+      char label[32];
+      snprintf(label, sizeof(label), "%s: %s", bagText(0), dexName(stoneTarget(bagStone)));
+      kBtn(78, 338, 310, 40, UI_BAR_OK, label, 2);
+    }
+  } else {
+    kTextC(bagText(3), CX, 330, 2, kSub(), 300);
+  }
+  kBtn(163, 392, 140, 36, kGhost(), T(S_OK), 2);
+  if (expeditionTrainChoiceOpen) renderExpeditionTrainChoice();
+}
+
+void bagTap(int16_t x, int16_t y) {
+  // items and the training choice behave as on the expedition card
+  if (expeditionTrainChoiceOpen) { expeditionCardTap(x, y); return; }
+  cardDirty = true;
+  if (y >= 390) {
+    cardOpen = false;
+    markUiDirty();
+    lockTouchBrief();
+    sfxPlay(SFX_TAP);
+    return;
+  }
+  for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) {
+    int bx = i % 2 ? 236 : 58, by = i / 2 ? 136 : 78;
+    if (x < bx || x > bx + 172 || y < by || y > by + 50) continue;
+    if (!pet.itemCounts[i] || pet.sleeping) sfxPlay(SFX_DENY);
+    else if (i == EXP_ITEM_TRAIN) { expeditionTrainChoiceOpen = true; sfxPlay(SFX_MENU); }
+    else if (pet.useExpeditionItem((ExpeditionItem)i)) sfxPlay(SFX_ITEM_USE);
+    lockTouchBrief();
+    return;
+  }
+  for (uint8_t i = 0; i < STONE_COUNT; i++) {
+    int bx = 58 + (i % 3) * 119, by = 198 + (i / 3) * 56;
+    if (x < bx || x > bx + 112 || y < by || y > by + 50) continue;
+    bagStone = i + 1;
+    int16_t to = stoneTarget(bagStone);
+    bagNote = !pet.stoneCount(bagStone) ? bagText(4) : !to ? bagText(1) : !pet.canEvolveTo(to) ? bagText(2) : nullptr;
+    sfxPlay(SFX_TAP);
+    return;
+  }
+  if (bagStone && !bagNote && x >= 78 && x <= 388 && y >= 338 && y <= 378) {
+    int16_t to = stoneTarget(bagStone), old = pet.speciesId;
+    if (!pet.canEvolveTo(to)) return;
+    cardOpen = false;
+    markUiDirty();
+    lockTouchBrief();
+    pet.evolveTo(to);
+    evoPmd.load(old, pet.shiny);
+  }
+}
+
 void renderCard() {
   cardDirty = false;
   gfx->fillScreen(kBg());
@@ -4400,8 +4514,9 @@ void renderCard() {
   else if (cardPage == 6) renderCardProgress();
   else if (cardPage == 7) renderCardExpedition();
   else if (cardPage == 8) renderCardSteps();
+  else if (cardPage == CARD_BAG) renderBag();
   else renderCardRaised();
-  kCardFoot(cardPage, CARD_COUNT, cardAccent(cardPage));
+  if (cardPage != CARD_BAG) kCardFoot(cardPage, CARD_COUNT, cardAccent(cardPage));
   gfx->flush();
 }
 
@@ -4487,7 +4602,7 @@ bool galleryDexVisible(int16_t dex) {
 }
 
 uint16_t galleryFilteredCount() {
-  if (galleryFilter == 0) return DEX_COUNT;
+  if (galleryFilter == 0 && galleryRegion == 0) return DEX_COUNT;
   uint16_t count = 0;
   for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
     if (galleryDexVisible(dex)) count++;

@@ -462,6 +462,26 @@ const char *newMoveText(uint8_t part) {  // 0 title, 1 question, 2 skip
   return part < 3 ? TEXT[gLang][part] : "";
 }
 
+const char *homeText(uint8_t part) {
+  static const char *const TEXT[LANG_COUNT][3] = {
+    { "LUCHAR", "ENTRENAR", "MOCHILA" }, { "BATTLE", "TRAIN", "BAG" }, { "COMBAT", "FORCE", "SAC" },
+    { "KAMPF", "TRAINING", "BEUTEL" }, { "LOTTA", "ALLENA", "BORSA" }, { "LUTAR", "TREINAR", "BOLSA" },
+  };
+  return part < 3 ? TEXT[gLang][part] : "";
+}
+
+const char *bagText(uint8_t part) {
+  static const char *const TEXT[LANG_COUNT][5] = {
+    { "EVOLUCIONAR", "NO LE SIRVE", "AUN NO PUEDE", "TOCA PARA USAR", "NO TIENES" },
+    { "EVOLVE", "NO EFFECT ON IT", "NOT READY YET", "TAP TO USE", "YOU HAVE NONE" },
+    { "EVOLUER", "SANS EFFET", "PAS ENCORE", "TOUCHE POUR UTILISER", "AUCUNE" },
+    { "ENTWICKELN", "KEINE WIRKUNG", "NOCH NICHT", "ANTIPPEN", "KEINER DA" },
+    { "EVOLVI", "NESSUN EFFETTO", "NON ANCORA", "TOCCA PER USARE", "NON NE HAI" },
+    { "EVOLUIR", "SEM EFEITO", "AINDA NAO", "TOQUE PARA USAR", "VOCE NAO TEM" },
+  };
+  return part < 5 ? TEXT[gLang][part] : "";
+}
+
 const char *stoneNeedText(uint8_t stone) {
   static const char *const ONE[LANG_COUNT] = { "FALTA %s", "NEEDS %s", "IL FAUT %s", "BRAUCHT %s", "SERVE %s", "FALTA %s" };
   static const char *const ANY[LANG_COUNT] = { "FALTA UNA PIEDRA", "NEEDS A STONE", "IL FAUT UNE PIERRE",

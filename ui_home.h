@@ -384,6 +384,14 @@ void drawButtons() {
   }
 }
 
+// EXP towards the next level: a thin bar across the top of the dock. The round
+// glass shows x 25..441 at this height, so progress is measured over that span.
+void drawExpBar() {
+  const uint32_t into = pet.level() >= 100 ? MINUTES_PER_LEVEL : pet.levelPoints() % MINUTES_PER_LEVEL;
+  gfx->fillRect(0, DOCK_Y, 466, 6, edgeColor());
+  if (into) gfx->fillRect(0, DOCK_Y, 25 + (int)(into * 416 / MINUTES_PER_LEVEL), 6, C565(0x38, 0xa8, 0xf0));
+}
+
 // ---------- shortcuts: battle and train at the sides, bag on the dock ----------
 
 enum HomeAction : int8_t { HOME_NONE = -1, HOME_BATTLE = 0, HOME_TRAIN, HOME_BAG };
@@ -393,7 +401,7 @@ enum HomeAction : int8_t { HOME_NONE = -1, HOME_BATTLE = 0, HOME_TRAIN, HOME_BAG
 #define BATTLE_CX 52
 #define TRAIN_CX 414
 #define BAG_W 92
-#define BAG_Y 342
+#define BAG_Y 345
 #define BAG_H 29
 
 HomeAction homeButtonAt(int x, int y) {

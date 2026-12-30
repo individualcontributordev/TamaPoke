@@ -110,6 +110,7 @@ the cadence filter confirms real rhythmic steps. Single bumps are rejected.
 - Tap the Pokémon: pet it and play its synthetic chirp in the full sound mode.
 - **BATTLE** (left): fight a wild Pokémon straight away.
 - **TRAIN** (right): the punching bag, for strength.
+- **EXP bar** (top of the bottom panel): progress towards the next level.
 - **BAG** (above the bottom buttons): your expedition items and evolution
   stones. Tap an item to use it, or a stone to evolve a Pokémon that needs it.
 - Swipe sideways: Pokédex/gallery.

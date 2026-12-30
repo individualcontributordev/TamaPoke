@@ -1676,6 +1676,7 @@ void render() {
     drawExpeditionHud();
     drawDock();  // bottom panel: clean base for the buttons over the scene
     drawButtons();
+    drawExpBar();
     drawHomeButtons();
     drawCelebration();
     drawPetEvent();

@@ -17,6 +17,7 @@ touchscreen, SD card, sound, timing, memory limits or radio.
 | `hold X Y MS` | long press |
 | `swipe X1 Y1 X2 Y2` | swipe |
 | `press X Y`, `lift` | touch and keep holding, then let go |
+| `shiny 0/1` | switch the current Pokemon to its shiny colours |
 | `bond N` | set the bond, which no serial command can |
 | `wait MS` | let game time pass (virtual, so it is fast) |
 | `serial TEXT` | send a serial command |

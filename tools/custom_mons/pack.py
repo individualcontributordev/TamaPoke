@@ -7,7 +7,7 @@ drawings in art.py and animate.py, and appends their gallery thumbnails.
 import os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from animate import ACTS, FORMS, W
+from animate import ACTS, FORMS, SHINY_FORMS, W
 
 FIRST_DEX = 387
 MONS = os.path.join(HERE, '..', 'sdcard', 'mons')
@@ -64,10 +64,9 @@ def thumb(sprite, cell=40):
 
 def main():
     for n, (_, draw) in enumerate(FORMS):
-        blob = pack(draw)
-        for prefix in ('p', 'ps'):   # no separate shiny colours yet
+        for prefix, fn in (('p', draw), ('ps', SHINY_FORMS[n][1])):
             with open(os.path.join(MONS, f'{prefix}{FIRST_DEX + n}.bin'), 'wb') as f:
-                f.write(blob)
+                f.write(pack(fn))
     path = os.path.join(MONS, 'thumbs.bin')
     old = open(path, 'rb').read()
     count = struct.unpack_from('<H', old, 4)[0]

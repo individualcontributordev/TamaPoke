@@ -70,7 +70,7 @@ static void testStarterListIsEveryUnevolvedSpecies() {
 
   EXPECT_EQ(starterCount(0), 71);
   EXPECT_EQ(starterCount(1), 56);
-  EXPECT_EQ(starterCount(2), 75);
+  EXPECT_EQ(starterCount(2), 76);
   EXPECT_EQ(starterAt(0, 0), 1);
   EXPECT_EQ(starterAt(1, 0), 152);
   EXPECT_EQ(starterAt(2, 0), 252);
@@ -118,11 +118,11 @@ static void testReleasedPetsStayReadable() {
 }
 
 static void testCoriEvolvesIntoAChosenCoralyn() {
-  EXPECT_EQ(starterCount(CORI_REGION), 1);
-  EXPECT_EQ(starterAt(CORI_REGION, 0), CORI_DEX);
-  EXPECT_EQ(starterAt(2, starterCount(2)), 0);  // Hoenn stops before Cori
-  for (int16_t form = CORI_DEX + 1; form <= DEX_COUNT; form++) {
-    Pet pet = hatchedPet(CORI_DEX);
+  constexpr int16_t CORI = 387;
+  EXPECT_EQ(starterAt(2, starterCount(2) - 1), CORI);  // last of the Hoenn list
+  EXPECT_EQ(starterCount(2), 76);
+  for (int16_t form = CORI + 1; form <= DEX_COUNT; form++) {
+    Pet pet = hatchedPet(CORI);
     pet.bond = 49;
     pet.ageMinutes = 20 * MINUTES_PER_LEVEL;
     EXPECT_EQ(pet.evolutionOptionCount(), 0);

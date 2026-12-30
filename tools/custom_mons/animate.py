@@ -1,6 +1,6 @@
 """Animation frames for Cori (option A) and the three Coralyn forms, built from the
 shapes in draw_sprites.py. Writes frames.png (contact sheet) and preview.gif."""
-import os, struct, zlib
+import os, struct, sys, zlib
 from art import *
 
 W, H, TOP = 56, 64, 8  # room above for hops
@@ -92,7 +92,7 @@ def coralyn_frame(v, pose):
     s.ell(*T(hx, hy), 10.2, 8.6, B)
     for e in both_([(21,18+hd), (16,17+hd), (16,23+hd)]): s.stroke(e, 2.8, 2.5, B)
     face(s, 28 + dx, 24 + hd + TOP + dy, pose, 'closed', 5, v['blush'])
-    c = Sprite(56, 56); crown(c, kind, A, Hh)  # the crown rides on the head
+    c = Sprite(56, 56); crown(c, kind, A, Hh, v.get('core'))  # the crown rides on the head
     for y in range(56):
         for x in range(56):
             X, Y = x + dx + pose['face']//2, y + TOP + dy + hd
@@ -100,28 +100,30 @@ def coralyn_frame(v, pose):
     extras(s, pose, 27 + hd + TOP + dy)
     return s
 
-def cori_frame(pose):
+def cori_frame(pose, body=ROSE, accent=SAGE, blush='c4697c'):
     s = Sprite(W, H)
     dx, dy, hd, arm, leg = pose['dx'], pose['dy'], pose['head']//2, pose['arm']//2, pose['leg']
     ox, oy = 8 + dx, H - 40 + dy
     def T(x, y): return (x + ox, y + oy)
     def m(pts): return [[T(*p) for p in pts], [T(40-x, y) for x, y in pts]]
-    for x, y, ex, ey in ((13,28,4,27), (27,28,36,27)): s.leaf(*T(x, y), *T(ex, ey), 3.4, SAGE)
-    for a in m([(12,27), (4,24-arm), (6,35-arm), (3,35-arm)]): s.stroke(a, 2.0, 1.7, ROSE)
-    for x in (3.5, 36.5): s.ell(*T(x, 34.8 - arm), 2.8, 2.3, SAGE)
-    s.ell(*T(20, 25 + hd/2), 10.5, 10.5 - hd/2, ROSE)
-    for i, x in enumerate((14.5, 25.5)): s.ell(*T(x, 35.3 - 2*max(leg if i == 0 else -leg, 0)), 3.2, 2.4, SAGE)
-    for e in m([(12,18+hd), (8,18+hd), (8,24+hd)]): s.stroke(e, 2.6, 2.0, ROSE)
+    for x, y, ex, ey in ((13,28,4,27), (27,28,36,27)): s.leaf(*T(x, y), *T(ex, ey), 3.4, accent)
+    for a in m([(12,27), (4,24-arm), (6,35-arm), (3,35-arm)]): s.stroke(a, 2.0, 1.7, body)
+    for x in (3.5, 36.5): s.ell(*T(x, 34.8 - arm), 2.8, 2.3, accent)
+    s.ell(*T(20, 25 + hd/2), 10.5, 10.5 - hd/2, body)
+    for i, x in enumerate((14.5, 25.5)): s.ell(*T(x, 35.3 - 2*max(leg if i == 0 else -leg, 0)), 3.2, 2.4, accent)
+    for e in m([(12,18+hd), (8,18+hd), (8,24+hd)]): s.stroke(e, 2.6, 2.0, body)
     for pts in ([(17,15),(13,10)], [(23,15),(27,10)], [(20,15),(20,7)]):
-        s.stroke([T(x + pose['face']//2, y + hd) for x, y in pts], 2.2, 2.1, SAGE)
-    s.ell(*T(20 + pose['face']//2, 14.5 + hd), 5, 2.6, SAGE)
-    face(s, 20 + ox, 23 + hd + oy, pose, 'open', 5, 'c4697c')
-    s.poly([T(*p) for p in [(20,31),(22,29),(24,31),(20,35),(16,31),(18,29)]], SAGE)
+        s.stroke([T(x + pose['face']//2, y + hd) for x, y in pts], 2.2, 2.1, accent)
+    s.ell(*T(20 + pose['face']//2, 14.5 + hd), 5, 2.6, accent)
+    face(s, 20 + ox, 23 + hd + oy, pose, 'open', 5, blush)
+    s.poly([T(*p) for p in [(20,31),(22,29),(24,31),(20,35),(16,31),(18,29)]], accent)
     extras(s, {**pose, 'z': pose['z']}, 26 + hd + oy)
     return s
 
 FORMS = [('CORI', cori_frame), ('WATER', lambda p: coralyn_frame(WATER, p)),
          ('FIRE', lambda p: coralyn_frame(FIRE, p)), ('GRASS', lambda p: coralyn_frame(GRASS, p))]
+SHINY_FORMS = [('CORI', lambda p: cori_frame(p, *SHINY_CORI)), ('WATER', lambda p: coralyn_frame(SHINY_WATER, p)),
+         ('FIRE', lambda p: coralyn_frame(SHINY_FIRE, p)), ('GRASS', lambda p: coralyn_frame(SHINY_GRASS, p))]
 
 def text(img, x, y, label):
     for n, c in enumerate(label):
@@ -176,27 +178,32 @@ def gif(path, frames, delay_ms, scale):
         out += b'\x00'
     open(path, 'wb').write(out + b'\x3b')
 
-if __name__ == '__main__':
-    here = os.path.dirname(os.path.abspath(__file__))
-    sets = {name: [[fn(p) for p in poses] for _, _, poses in ACTS] for name, fn in FORMS}
+def render(forms, here, suffix):
+    sets = {name: [[fn(p) for p in poses] for _, _, poses in ACTS] for name, fn in forms}
     # contact sheet: one block per form, one row per action
     cols = 4; bw = 30 + cols*W
     sheet_img = [[BG]*(bw*4) for _ in range(len(ACTS)*H + 8)]
-    for k, (name, _) in enumerate(FORMS):
+    for k, (name, _) in enumerate(forms):
         text(sheet_img, k*bw + 30, 2, name)
         for a, (act, _, _) in enumerate(ACTS):
             text(sheet_img, k*bw + 2, 8 + a*H + H//2, act)
             for i, sp in enumerate(sets[name][a]): paste(sheet_img, sp, k*bw + 30 + i*W, 8 + a*H)
-    png(os.path.join(here, 'frames.png'), sheet_img, 2)
+    png(os.path.join(here, f'frames{suffix}.png'), sheet_img, 2)
     # preview: the four forms side by side, playing each action in turn (~2 s each)
     STEP = 200; frames = []
     for a, (act, ms, poses) in enumerate(ACTS):
         for t in range(0, max(2000, ms*len(poses)), STEP):
             img = [[BG]*(W*4) for _ in range(H + 16)]
             text(img, W*2 - len(act)*2, 2, act)
-            for k, (name, _) in enumerate(FORMS):
+            for k, (name, _) in enumerate(forms):
                 paste(img, sets[name][a][(t//ms) % len(poses)], k*W, 8)
                 text(img, k*W + W//2 - len(name)*2, H + 10, name)
             frames.append(img)
-    gif(os.path.join(here, 'preview.gif'), frames, STEP, 3)
+    gif(os.path.join(here, f'preview{suffix}.gif'), frames, STEP, 3)
     print(len(frames), 'preview frames;', sum(len(p) for _, _, p in ACTS), 'poses per form')
+
+if __name__ == '__main__':
+    # previews go to the folder named on the command line, else next to this file
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
+    render(FORMS, out, '')
+    render(SHINY_FORMS, out, '-shiny')

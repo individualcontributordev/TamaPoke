@@ -246,7 +246,6 @@ bool wasPressed = false;
 static const StrId STARTER_REGION_LABELS[3] = {
   S_RANK_KANTO, S_RANK_JOHTO, S_RANK_HOENN
 };
-#define CORI_BTN_W 156  // Cori button on the region screen
 uint8_t starterRegion = 0xFF;  // se elige en cada arranque si el starter sigue pendiente
 #define STARTER_ROW_Y 110
 #define STARTER_ROW_H 70
@@ -1209,15 +1208,8 @@ void onTap(int16_t x, int16_t y) {
   // Serial.printf("TOUCH %d %d\n", x, y);  // diagnostico (silenciado: satura el log)
   if (pet.awaitingStarter() && !cardOpen) {  // primera partida: region y despues inicial
     if (starterRegion == 0xFF) {
-      if (y >= 348 && y <= 396) {
-        if (pet.pastCount() && x >= 70 && x <= 226) openRaised();
-        else if (x >= coriBtnX() && x <= coriBtnX() + CORI_BTN_W) {
-          starterRegion = CORI_REGION;
-          starterPage = 0;
-          starterDirty = true;
-          lockTouchBrief();
-          sfxPlay(SFX_TAP);
-        }
+      if (pet.pastCount() && x >= 133 && x <= 333 && y >= 348 && y <= 396) {
+        openRaised();
         return;
       }
       for (uint8_t i = 0; i < 3; i++) {
@@ -1528,8 +1520,6 @@ StrId dayPhaseTextId(uint8_t phase) {
 }
 
 // primera partida: elige inicial entre Bulbasaur / Charmander / Squirtle
-int coriBtnX() { return pet.pastCount() ? 240 : CX - CORI_BTN_W / 2; }
-
 void renderStarterRegionSelect() {
   if (!starterDirty) { perfRenderSkipCount++; return; }
   starterDirty = false;
@@ -1543,9 +1533,7 @@ void renderStarterRegionSelect() {
     kTextC(T(STARTER_REGION_LABELS[i]), CX + 6, ry + 24, 3, kInk(), 270);
     kChev(378 - 14, ry + STARTER_ROW_H / 2, 1, 8, cols[i]);
   }
-  // bottom row: this fork's own Cori, and the released list once there is one
-  kBtn(coriBtnX(), 348, CORI_BTN_W, 44, UI_BAR_OK, dexName(CORI_DEX), 2);
-  if (pet.pastCount()) kBtn(70, 348, 156, 44, K_GOLD, T(S_RAISED_MARK), 2);
+  if (pet.pastCount()) kBtn(133, 348, 200, 44, K_GOLD, T(S_RAISED_MARK), 2);
   gfx->flush();
 }
 
@@ -4404,7 +4392,7 @@ bool galleryDexVisible(int16_t dex) {
   if (dex < 1 || dex > DEX_COUNT) return false;
   if (galleryRegion == 1 && dex > 151) return false;
   if (galleryRegion == 2 && (dex < 152 || dex > 251)) return false;
-  if (galleryRegion == 3 && (dex < 252 || dex >= CORI_DEX)) return false;
+  if (galleryRegion == 3 && dex < 252) return false;
   if (galleryFilter == 1) return pet.isRegistered(dex);
   if (galleryFilter == 2) return pet.isCaught(dex);
   if (galleryFilter == 3) return pet.isShinyRegistered(dex);
@@ -4641,7 +4629,7 @@ void drawChoiceDialog() {
     uint8_t options = pet.evolutionOptionCount();
     for (uint8_t i = 0; i < options; i++) {
       int16_t to = pet.evolutionOption(i);
-      if (to > CORI_DEX) {  // the Coralyn forms share a name: add the type
+      if (!strcmp(dexName(to), "CORALYN")) {  // three forms share the name: add the type
         uint8_t type = DEX_TBL[to].type1;
         char label[28];
         snprintf(label, sizeof(label), "%s %s", dexName(to), battleTypeName(type));

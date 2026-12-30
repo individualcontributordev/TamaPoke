@@ -120,7 +120,7 @@ def coralyn(v):
     crown(s, kind, A, H)
     return s
 
-def crown(s, kind, A, H):
+def crown(s, kind, A, H, core=None):
     if kind == 'water':
         for x, y in ((19,14),(37,14),(23,15.5),(33,15.5),(28,15.5)): s.leaf(28, 16, x+(x-28)*.45, y+2, 3, A)
         for pts in ([(24,14),(19,8)], [(32,14),(37,8)], [(26,13),(23,4)], [(30,13),(33,4)], [(28,14),(28,3)]):
@@ -132,10 +132,10 @@ def crown(s, kind, A, H):
         flame([(20,17),(15,9),(19,10),(20,3),(25,8),(28,0),(31,8),(36,3),(37,10),(41,9),(36,17),(28,19)], A)
         flame([(23,16),(21,9),(25,12),(28,5),(31,12),(35,9),(33,16),(28,18)], H)
         flame([(26,16),(26,13),(28,10),(30,13),(30,16),(28,17)],
-              pal('f4901f','ffd23c','fff09a','ffffe0'))
+              core or pal('f4901f','ffd23c','fff09a','ffffe0'))
     else:  # grass: leaf collar and a layered rose bud
         for x, y in ((14,13),(42,13),(18,6),(38,6),(17,18),(39,18)): s.leaf(28, 15, x, y, 3.6, A)
-        R = pal('6b1838','b02a5a','e34f7e','ff94b0')
+        R = H  # the rose matches the heart
         s.ell(28, 9.5, 7.6, 6.8, R)
         s.stroke([(21,9),(23,17),(31,13)], 2.2, 1.4, R)
         s.stroke([(35,9),(35,17),(27,15)], 2.2, 1.4, R)
@@ -154,6 +154,20 @@ FIRE  = dict(kind='fire', body=pal('6e2410','d9702f','f79a4a','ffd08a'),
 GRASS = dict(kind='grass', body=pal('2e4a1c','74a345','a3cd62','d8ee9c'),
              accent=pal('0d3318','1f6b32','34924a','7ccc6a'), accent_back=pal('082813','154c26','206a35','47a052'),
              heart=pal('6b1838','b02a5a','e34f7e','ff94b0'), blush='f08aa0')
+
+# ---------------------------------------------------------------- shiny colours
+SHINY_WATER = dict(kind='water', body=pal('33215c','7457c4','9d80e8','cdbcff'),
+             accent=pal('6b4a05','c9930f','f2bd24','ffe68a'), accent_back=pal('523804','9c7009','c2900f','e8b93a'),
+             heart=pal('6b4a05','c9930f','f2bd24','ffe68a'), blush='c85ad0')
+SHINY_FIRE = dict(kind='fire', body=pal('4a4652','bdb6c4','e8e3ec','ffffff'),
+             accent=pal('0b1f66','1c46c0','2f6ff0','7fb4ff'), accent_back=pal('08164a','132f8a','1e48b8','4a7ee0'),
+             heart=pal('06506b','1399c4','35cdea','b5f6ff'), blush='8fa8f0',
+             core=pal('1399c4','7fe6fa','d8fbff','ffffff'))
+SHINY_GRASS = dict(kind='grass', body=pal('6b4410','c99a35','ecc65a','fbe79a'),
+             accent=pal('4a1408','9c3318','cc5224','f28a4a'), accent_back=pal('36100a','74240f','9a3416','c2562c'),
+             heart=pal('0f2a5c','2257a8','3a82d8','8cc4ff'), blush='e88a50')
+# Cori: (body, accents, cheeks)
+SHINY_CORI = (pal('27365c','6b80b8','93a8da','c6d4f5'), pal('5c4208','b58a1c','dcb338','f6dc85'), '6f7fd0')
 
 # ---------------------------------------------------------------- Cori (40x40, centre x=20)
 # muted normal-type colours: oatmeal / dusty rose body, greyed sage-teal accents

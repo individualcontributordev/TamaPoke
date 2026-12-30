@@ -107,6 +107,10 @@ enum BattleRewardStat : uint8_t {
   BATTLE_REWARD_SPE,
 };
 
+#include "moveset.h"
+
+constexpr uint8_t MOVE_QUEUE = 6;  // moves waiting for the player to choose
+
 constexpr uint8_t STONE_COUNT = 6;  // 1 fire, 2 water, 3 thunder, 4 leaf, 5 moon, 6 sun
 constexpr uint8_t STONE_MAX = 9;
 constexpr uint8_t STONE_EVERY_WINS = 3;
@@ -317,6 +321,15 @@ public:
   uint8_t stoneNeeded() const;                 // for the current species, 0 = none
   uint8_t stoneFor(int16_t target) const;      // stone that evolving to target uses
   void evolve();                  // compatibilidad: elige una opcion disponible
+
+  // Moves, saved with the pet. A free slot fills itself; with all four taken,
+  // the new move waits in a queue until the player swaps it in or passes.
+  uint8_t moves[MOVE_SLOTS] = { 0 };
+  uint8_t moveOffer() const { return moveQueue[0]; }   // 0 = nothing waiting
+  void acceptMove(uint8_t slot);
+  void declineMove();
+  void syncMoves();               // catch up with a new level or a new pet
+  bool knowsMove(uint8_t mv) const;
   bool canFarewellNow() const;  // forma final + 7 dias: lista para despedirse (boton)
   bool canRunawayNow() const;   // abandono total 1h: lista para escaparse (boton triste)
   // el usuario decide en un dialogo; "mantener/quedaros" pospone y re-ofrece luego
@@ -413,6 +426,15 @@ private:
   uint8_t evoDeclinedLv = 0;    // "mantener forma": no ofrecer hasta el siguiente nivel
   uint32_t evoDeclinedAge = 0;  // at Lv.100: offer again from this age
   uint32_t farDeclinedAge = 0;  // "quedaros juntos": no ofrecer despedida hasta esta edad
+  int16_t movesDex = 0;         // species the moves belong to, 0 = none yet
+  uint8_t moveLevel = 0;        // levels up to here have been handled
+  uint8_t moveQueue[MOVE_QUEUE] = { 0 };
+  void offerMove(uint8_t mv);
+  void learnEvolutionMoves(int16_t from);
+  void saveMoves();
+  void loadMoves();
+  void packMoves(uint8_t *out) const;
+  bool unpackMoves(const uint8_t *in);
   PastPet past[PAST_MAX] = {};  // oldest first
   uint8_t pastN = 0;
   void recordPast();

@@ -103,7 +103,7 @@ def build_sim():
         f'#include "prelude.h"\n#include "proto.h"\n#include "{ino.as_posix()}"\n', encoding="utf-8")
     exe = OUT / ("sim" + EXE)
     sources = [OUT / "sketch.cpp", EMU / "host_impl.cpp", EMU / "font.cpp", EMU / "main.cpp"]
-    sources += [ROOT / f for f in ("pet.cpp", "i18n.cpp", "battle.cpp", "species_chirp.cpp", "thumb_format.cpp")]
+    sources += [ROOT / f for f in ("pet.cpp", "moveset.cpp", "i18n.cpp", "battle.cpp", "species_chirp.cpp", "thumb_format.cpp")]
     compile_cpp(exe, sources, ["-O1", "-w", "-DTAMAPOKE_GEN3_RELEASE",
                                f"-I{OUT}", f"-I{EMU}", f"-I{ROOT}"])
     return exe
@@ -137,8 +137,8 @@ def sim(scripts):
 def test():
     flags = ["-Wall", "-Wextra", f"-I{ROOT / 'tests' / 'stubs'}", f"-I{ROOT}"]
     suites = {
-        "pet_tests": ["tests/pet_tests.cpp", "pet.cpp", "species_chirp.cpp", "thumb_format.cpp", "tests/audio_stub.cpp"],
-        "battle_tests": ["tests/battle_tests.cpp", "battle.cpp"],
+        "pet_tests": ["tests/pet_tests.cpp", "pet.cpp", "moveset.cpp", "species_chirp.cpp", "thumb_format.cpp", "tests/audio_stub.cpp"],
+        "battle_tests": ["tests/battle_tests.cpp", "battle.cpp", "moveset.cpp"],
     }
     for name, sources in suites.items():
         exe = OUT / (name + EXE)

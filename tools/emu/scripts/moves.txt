@@ -1,0 +1,24 @@
+# Charmander learns moves, picks one to forget, and uses them on a wild Pokemon
+expect starter=1 egg=1 region=255
+tap 133 165          # Kanto
+tap 233 220
+tap 233 233
+tap 233 233
+tap 233 233
+wait 8000
+species 4            # Charmander
+wait 500
+shot 30_home
+age 1860             # level 32: Flamethrower is a fifth move
+wait 1000
+shot 31_new_move
+tap 150 272          # forget the first one
+wait 500
+battle 7 28          # wild Squirtle
+shot 32_battle
+tap 128 376          # attack
+wait 300
+shot 33_move_menu
+tap 330 272
+wait 1500
+shot 34_after_move

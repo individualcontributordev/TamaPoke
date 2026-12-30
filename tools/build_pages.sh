@@ -24,7 +24,7 @@ cp web/index.html web/installer-gen3.js web/manifest.json web/sprites.pak web/sp
 python3 tools/validate_web_build.py --dex-header dex.h \
   --app "_site/firmware/tamapoke-$VERSION-app.bin" --manifest _site/manifest.json \
   --pak _site/sprites.pak --expected-version "$VERSION" \
-  --expected-dex 390 --expected-files 511 --expected-thumbs 251
+  --expected-dex 390 --expected-files 503 --expected-thumbs 251
 python3 tools/validate_web_build.py \
   --pak _site/sprites-gen3-update.pak --expected-files 279 --expected-thumbs 390
 if strings "_site/firmware/tamapoke-$VERSION-app.bin" | grep -Eq 'TESTMON|TESTEVO'; then

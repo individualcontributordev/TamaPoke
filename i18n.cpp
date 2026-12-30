@@ -441,6 +441,27 @@ const char *stoneName(uint8_t stone) {
   return stone >= 1 && stone <= 6 ? STONE_NAMES[gLang][stone - 1] : "";
 }
 
+const char *moveNoteText(uint8_t note) {
+  static const char *const TEXT[LANG_COUNT][16] = {
+    { "", "", "FALLO", "NO AFECTA", "CARGANDO", "CURADO", "SUBE", "BAJA", "DORMIDO", "CONGELADO", "NO PUEDE", "SE HIRIO", "PARALIZADO", "QUEMADO", "ENVENENADO", "CONFUSO" },
+    { "", "", "MISSED", "NO EFFECT", "CHARGING", "HEALED", "STAT UP", "STAT DOWN", "ASLEEP", "FROZEN", "CAN'T MOVE", "HURT ITSELF", "PARALYZED", "BURNED", "POISONED", "CONFUSED" },
+    { "", "", "RATE", "SANS EFFET", "CHARGE", "SOIGNE", "HAUSSE", "BAISSE", "ENDORMI", "GELE", "BLOQUE", "SE BLESSE", "PARALYSE", "BRULE", "EMPOISONNE", "CONFUS" },
+    { "", "", "DANEBEN", "KEIN EFFEKT", "LADT AUF", "GEHEILT", "WERT HOCH", "WERT RUNTER", "SCHLAFT", "GEFROREN", "STARR", "SELBST VERL.", "PARALYSIERT", "VERBRANNT", "VERGIFTET", "VERWIRRT" },
+    { "", "", "MANCATO", "NESSUN EFF.", "CARICA", "CURATO", "SALE", "SCENDE", "DORME", "CONGELATO", "BLOCCATO", "SI FERISCE", "PARALIZZATO", "SCOTTATO", "AVVELENATO", "CONFUSO" },
+    { "", "", "ERROU", "SEM EFEITO", "CARREGANDO", "CURADO", "SUBIU", "CAIU", "DORMINDO", "CONGELADO", "TRAVADO", "SE FERIU", "PARALISADO", "QUEIMADO", "ENVENENADO", "CONFUSO" },
+  };
+  return note < 16 ? TEXT[gLang][note] : "";
+}
+
+const char *newMoveText(uint8_t part) {  // 0 title, 1 question, 2 skip
+  static const char *const TEXT[LANG_COUNT][3] = {
+    { "NUEVO ATAQUE", "OLVIDAR CUAL?", "OMITIR" }, { "NEW MOVE", "REPLACE WHICH?", "SKIP" },
+    { "NOUVELLE ATTAQUE", "REMPLACER ?", "PASSER" }, { "NEUE ATTACKE", "WELCHE ERSETZEN?", "NEIN" },
+    { "NUOVA MOSSA", "QUALE SOSTITUIRE?", "SALTA" }, { "NOVO GOLPE", "TROCAR QUAL?", "PULAR" },
+  };
+  return part < 3 ? TEXT[gLang][part] : "";
+}
+
 const char *stoneNeedText(uint8_t stone) {
   static const char *const ONE[LANG_COUNT] = { "FALTA %s", "NEEDS %s", "IL FAUT %s", "BRAUCHT %s", "SERVE %s", "FALTA %s" };
   static const char *const ANY[LANG_COUNT] = { "FALTA UNA PIEDRA", "NEEDS A STONE", "IL FAUT UNE PIERRE",

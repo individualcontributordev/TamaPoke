@@ -46,11 +46,11 @@ python3 tools/pack_bundle.py --gen3 --output "$STAGE/sprites-gen3-update.pak"
 python3 tools/validate_web_build.py \
   --dex-header dex.h --app "$STAGE/firmware/tamapoke-$VERSION-app.bin" \
   --pak web/sprites.pak --manifest web/manifest-gen3.json \
-  --expected-version "$VERSION" --expected-dex 390 --expected-files 511 --expected-thumbs 251
+  --expected-version "$VERSION" --expected-dex 390 --expected-files 503 --expected-thumbs 251
 python3 tools/validate_web_build.py \
   --dex-header dex.h --app "$STAGE/firmware/tamapoke-$VERSION-app.bin" \
   --pak web/sprites.pak --manifest web/manifest.json \
-  --expected-version "$VERSION" --expected-dex 390 --expected-files 511 --expected-thumbs 251
+  --expected-version "$VERSION" --expected-dex 390 --expected-files 503 --expected-thumbs 251
 python3 tools/validate_web_build.py \
   --pak "$STAGE/sprites-gen3-update.pak" --expected-files 279 --expected-thumbs 390
 

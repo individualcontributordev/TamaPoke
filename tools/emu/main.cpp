@@ -50,6 +50,8 @@ static int value(const std::string &key) {
   fprintf(stderr, "unknown key %s\n", key.c_str());
   exit(2);
 }
+void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny);  // in the sketch
+
 int main() {
   if (const char *dir = getenv("EMU_SPRITES")) emuSetSpriteDir(dir);
   setup(); run(500);
@@ -67,6 +69,9 @@ int main() {
     else if (cmd == "shiny") { in >> x; pet.shiny = x != 0; }
     else if (cmd == "stone") { int k, n; in >> k >> n; if (k >= 1 && k <= STONE_COUNT) pet.stones[k - 1] = n; }
     else if (cmd == "bond") { in >> x; pet.bond = x; }
+    else if (cmd == "species") { in >> x; pet.speciesId = x; run(200); }
+    else if (cmd == "age") { in >> x; pet.ageMinutes = x; run(200); }  // minutes; 60 per level
+    else if (cmd == "battle") { int d, l; in >> d >> l; startBattleWith(d, l, 0); run(200); }
     else if (cmd == "serial") { std::getline(in, a); g_line = a.substr(1); run(200); }
     else if (cmd == "shot") { in >> a; shot(a); }
     else if (cmd == "expect") {

@@ -379,7 +379,42 @@ static void testTurnBattleEndsAtRoundLimitByRemainingHp() {
   EXPECT_EQ(battle.round, 20);
 }
 
+static void testMovesDamageByPowerAndType() {
+  BattleStats player = { 0, 60, 50, 80, 20, TYPE_WATER, TYPE_NONE };
+  BattleStats enemy = { 0, 40, 50, 30, 20, TYPE_FIRE, TYPE_NONE };
+  BattleRuntime weak = beginBattleRuntime(player, enemy);
+  weak.playerSide.moves[0] = MV_TACKLE;
+  weak.playerSide.moves[1] = MV_WATER_GUN;
+  weak.playerSide.moves[2] = MV_GROWL;
+  BattleRuntime strong = weak, status = weak;
+
+  BattleTurnResult tackle = stepBattle(weak, BATTLE_MOVE, 3, 0);
+  BattleTurnResult water = stepBattle(strong, BATTLE_MOVE, 3, 1);
+  EXPECT_EQ(tackle.playerMove, MV_TACKLE);
+  EXPECT_TRUE(water.playerDamage > tackle.playerDamage);
+  EXPECT_TRUE(water.playerTypePct > 100);
+
+  BattleTurnResult growl = stepBattle(status, BATTLE_MOVE, 3, 2);
+  EXPECT_EQ(growl.playerDamage, 0);
+  EXPECT_EQ(growl.playerNote, NOTE_STAT_DOWN);
+  EXPECT_EQ(status.enemySide.atk, -1);
+}
+
+static void testEnemyUsesItsMovesAndCanBeDodged() {
+  BattleStats both = { 0, 50, 50, 50, 20, TYPE_NORMAL, TYPE_NONE };
+  BattleRuntime battle = beginBattleRuntime(both, both);
+  battle.enemySide.moves[0] = MV_TACKLE;
+  BattleRuntime dodged = battle;
+  BattleTurnResult rest = stepBattle(battle, BATTLE_REST, 10);
+  EXPECT_EQ(rest.enemyMove, MV_TACKLE);
+  BattleTurnResult dodge = stepBattle(dodged, BATTLE_DODGE, 10);
+  EXPECT_TRUE(dodge.playerDodged);
+  EXPECT_EQ(dodge.enemyDamage, 0);
+}
+
 int main() {
+  testMovesDamageByPowerAndType();
+  testEnemyUsesItsMovesAndCanBeDodged();
   testStrongerPlayerWins();
   testStrongerEnemyWins();
   testFasterPokemonHitsFirst();

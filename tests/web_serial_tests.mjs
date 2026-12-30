@@ -141,7 +141,7 @@ assert(!releaseHtml.includes('data-test-command') && !releaseScript.match(/TESTM
 assert(releaseScript.includes("loadBundles(['sprites.pak', 'sprites-gen3-update.pak'])"),
        'release preview must install the base and Gen-3 bundles in sequence');
 assert(releaseScript.includes("'sprites.pak': 503") &&
-       releaseScript.includes("'sprites-gen3-update.pak': 271"),
+       releaseScript.includes("'sprites-gen3-update.pak': 279"),
        'release preview must reject bundles with unexpected entry counts');
 
 const releaseElements = new Map();

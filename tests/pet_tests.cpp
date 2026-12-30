@@ -679,6 +679,57 @@ static void testCatchChanceAndRolls() {
   EXPECT_TRUE(pet.isCaught(144));
 }
 
+static void testMovesAreLearnedByLevelAndEvolution() {
+  Pet pet = hatchedPet(4);  // Charmander
+  pet.syncMoves();
+  EXPECT_TRUE(pet.knowsMove(MV_SCRATCH));
+  EXPECT_TRUE(!pet.knowsMove(MV_EMBER));  // level 7
+  pet.ageMinutes = 6 * 60;  // level 7
+  pet.syncMoves();
+  EXPECT_TRUE(pet.knowsMove(MV_EMBER));
+  EXPECT_EQ(pet.moveOffer(), 0);
+
+  pet.ageMinutes = 30 * 60;  // level 31: four slots are full, so it asks
+  pet.syncMoves();
+  EXPECT_TRUE(!pet.knowsMove(MV_FLAMETHROWER));
+  EXPECT_EQ(pet.moveOffer(), MV_FLAMETHROWER);
+  pet.acceptMove(0);
+  EXPECT_EQ(pet.moves[0], MV_FLAMETHROWER);
+  EXPECT_EQ(pet.moveOffer(), 0);
+}
+
+static void testCoralynLearnsItsMovesOnEvolving() {
+  Pet pet = hatchedPet(387);  // Cori
+  pet.ageMinutes = 9 * 60;
+  pet.syncMoves();
+  EXPECT_TRUE(pet.knowsMove(MV_WRAP));
+  pet.stones[0] = 1;  // fire
+  pet.evolveTo(389);
+  EXPECT_EQ(pet.speciesId, 389);
+  EXPECT_TRUE(pet.knowsMove(MV_EMBER) || pet.moveOffer() == MV_EMBER);
+}
+
+static void testMovesSurviveABackup() {
+  Pet pet = hatchedPet(4);
+  pet.syncMoves();
+  pet.moves[3] = MV_SURF;
+  uint8_t image[Pet::BACKUP_MAX_BYTES];
+  size_t size = pet.exportBackup(image, sizeof(image));
+  EXPECT_TRUE(size > 0);
+  pet.moves[3] = MV_NONE;
+  EXPECT_TRUE(pet.importBackup(image, size));
+  pet.syncMoves();
+  EXPECT_EQ(pet.moves[3], MV_SURF);
+}
+
+static void testEverySpeciesHasAMove() {
+  for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
+    uint8_t moves[MOVE_SLOTS];
+    movesForLevel(dex, 1, moves);
+    EXPECT_TRUE(moves[0] != MV_NONE && moves[0] < MOVE_COUNT);
+  }
+}
+
 static void testRespectCatchIsLimitedAndHasNoCareReward() {
   Pet pet = hatchedPet(4);
   pet.bond = 40;
@@ -1366,6 +1417,10 @@ int main() {
   testCeremonyCompletesToNewEgg();
   testDeadlineHelpersHandleMillisRollover();
   testCatchChanceAndRolls();
+  testMovesAreLearnedByLevelAndEvolution();
+  testCoralynLearnsItsMovesOnEvolving();
+  testMovesSurviveABackup();
+  testEverySpeciesHasAMove();
   testRespectCatchIsLimitedAndHasNoCareReward();
   testCareBonusCapsStreakContribution();
   testPetNeverLeaves();

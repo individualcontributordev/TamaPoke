@@ -196,6 +196,216 @@ uint8_t enemyDodgeChance(const BattleRuntime &battle, BattleAction action) {
   if (chance > 45) chance = 45;
   return (uint8_t)chance;
 }
+
+// ---------- moves ----------
+// Effects adapted from https://github.com/DylanPDao/TamaPoke (MIT).
+
+// A repeatable 0..99 from the turn's luck roll, one stream per `salt`.
+uint8_t chanceRoll(const BattleRuntime &battle, uint8_t luck, uint8_t salt) {
+  uint32_t x = (uint32_t)(luck + 1) * 2654435761UL ^ (uint32_t)(battle.round * 131 + salt) * 40503UL;
+  x ^= x >> 13;
+  x *= 1274126177UL;
+  return (uint8_t)((x >> 8) % 100);
+}
+
+uint16_t staged(uint16_t base, int8_t stage) {
+  uint32_t v = (uint32_t)base * (2 + (stage > 0 ? stage : 0)) / (2 + (stage < 0 ? -stage : 0));
+  return v < 1 ? 1 : (v > 65535 ? 65535 : (uint16_t)v);
+}
+
+uint16_t speedOf(const BattleStats &stats, const BattleSide &side) {
+  uint16_t v = staged(stats.spe, side.spe);
+  return side.ailment == AIL_PARA ? v / 2 : v;
+}
+
+uint8_t effectVs(uint8_t moveType, const BattleStats &defender) {
+  return effectPctFor(moveType, defender.type1, defender.type2);
+}
+
+uint16_t moveDamage(const BattleStats &attacker, const BattleSide &as,
+                    const BattleStats &defender, const BattleSide &ds,
+                    uint16_t defenderMaxHp, const MoveEntry &m, uint8_t luck, bool boosted) {
+  if (m.effect == EF_FIXED_LVL) return attacker.level;
+  if (m.effect == EF_FIXED) return (uint16_t)m.param;
+  BattleStats a = attacker, d = defender;
+  a.atk = staged(a.atk, as.atk);
+  if (as.ailment == AIL_BURN && m.cat == MC_PHYS) a.atk = a.atk / 2 ? a.atk / 2 : 1;
+  d.def = staged(d.def, ds.def);
+  a.type1 = TYPE_NONE;  // the move's type decides, applied below
+  uint32_t dmg = (uint32_t)damageFor(a, d, luck) * (m.power + 20) / 70;
+  dmg = dmg * effectVs(m.type, defender) / 100;
+  if (m.type == attacker.type1 || m.type == attacker.type2) dmg = dmg * 6 / 5;
+  if (boosted) dmg = dmg * 3 / 2;
+  const uint32_t cap = (uint32_t)defenderMaxHp * 45 / 100;
+  if (dmg > cap) dmg = cap;
+  return dmg < 1 ? 1 : (uint16_t)dmg;
+}
+
+void shiftStage(int8_t &stage, int8_t by) {
+  const int v = stage + by;
+  stage = v > 6 ? 6 : (v < -6 ? -6 : (int8_t)v);
+}
+
+struct Fighter {
+  const BattleStats &stats;
+  BattleSide &side;
+  uint16_t &hp;
+  uint16_t maxHp;
+  uint16_t &dealt;  // damage total
+};
+
+void gain(Fighter &f, uint32_t amount) {
+  const uint32_t v = f.hp + amount;
+  f.hp = v > f.maxHp ? f.maxHp : (uint16_t)v;
+}
+
+// One side's move. `dodging` is the defender's attempt to evade a damaging hit.
+void useMove(BattleRuntime &battle, Fighter &atk, Fighter &def, uint8_t mv, uint8_t luck,
+             uint8_t salt, bool boosted, uint8_t guardPct, bool dodging,
+             uint16_t &damage, uint16_t &healed, uint8_t &note, uint8_t &shown) {
+  BattleSide &me = atk.side;
+  if (atk.hp == 0 || def.hp == 0) return;
+  if (me.recharge) { me.recharge = false; note = NOTE_CANT_MOVE; return; }
+  if (me.ailment == AIL_FREEZE) {
+    if (chanceRoll(battle, luck, salt) < 20) me.ailment = AIL_NONE;
+    else { note = NOTE_FROZEN; return; }
+  }
+  if (me.ailment == AIL_SLEEP) {
+    if (me.ailTurns) me.ailTurns--;
+    if (!me.ailTurns) me.ailment = AIL_NONE;
+    else { note = NOTE_ASLEEP; return; }
+  }
+  if (me.ailment == AIL_PARA && chanceRoll(battle, luck, salt + 1) < 25) { note = NOTE_CANT_MOVE; return; }
+  if (me.confuseTurns) {
+    me.confuseTurns--;
+    if (chanceRoll(battle, luck, salt + 2) < 33) {
+      damage = atk.maxHp / 12 ? atk.maxHp / 12 : 1;
+      applyHit(atk.hp, damage, def.dealt);
+      note = NOTE_HURT_SELF;
+      return;
+    }
+  }
+  if (me.charging) { mv = me.charging; me.charging = 0; }
+  else if (mv < MOVE_COUNT && MOVE_TBL[mv].effect == EF_CHARGE) {
+    me.charging = mv;
+    shown = mv;
+    note = NOTE_CHARGING;
+    return;
+  }
+  if (!mv || mv >= MOVE_COUNT) return;
+  const MoveEntry &m = MOVE_TBL[mv];
+  shown = mv;
+  if (m.acc && chanceRoll(battle, luck, salt + 3) >= m.acc) { note = NOTE_MISSED; return; }
+
+  if (m.cat == MC_STATUS) {
+    if (m.effect == EF_HEAL) {
+      const uint16_t before = atk.hp;
+      gain(atk, (uint32_t)atk.maxHp * m.param / 100);
+      healed = atk.hp - before;
+      note = NOTE_HEALED;
+    } else if (m.effect == EF_STAGE) {
+      BattleSide &t = m.target == TG_SELF ? me : def.side;
+      if (m.statMask & (ST_ATK | ST_SPA)) shiftStage(t.atk, m.stages);
+      if (m.statMask & (ST_DEF | ST_SPD)) shiftStage(t.def, m.stages);
+      if (m.statMask & ST_SPE) shiftStage(t.spe, m.stages);
+      note = m.stages > 0 ? NOTE_STAT_UP : NOTE_STAT_DOWN;
+    }
+    return;
+  }
+
+  note = NOTE_HIT;
+  uint16_t hit = moveDamage(atk.stats, me, def.stats, def.side, def.maxHp, m, luck, boosted);
+  if (m.effect == EF_MULTI) {  // power is per hit
+    const uint32_t total = (uint32_t)hit * (2 + chanceRoll(battle, luck, salt + 4) % 4);
+    const uint32_t cap = (uint32_t)def.maxHp * 45 / 100;
+    hit = total > cap ? cap : total;
+  }
+  hit = (uint16_t)((uint32_t)hit * guardPct / 100);
+  if (dodging) hit = hit / 3;  // a dodge that fails still softens the blow
+  if (!hit) hit = 1;
+  damage = hit > def.hp ? def.hp : hit;
+  applyHit(def.hp, hit, atk.dealt);
+
+  if (m.effect == EF_RECOIL && m.param > 0) {
+    uint16_t back = damage / m.param;
+    applyHit(atk.hp, back ? back : 1, def.dealt);
+  }
+  if (m.effect == EF_DRAIN && m.param > 0) gain(atk, (uint32_t)damage * m.param / 100);
+  if (m.effect == EF_RECHARGE) me.recharge = true;
+
+  if (m.ailment == AIL_NONE || def.hp == 0 || chanceRoll(battle, luck, salt + 5) >= m.ailChance) return;
+  BattleSide &foe = def.side;
+  auto isType = [&](uint8_t t) { return def.stats.type1 == t || def.stats.type2 == t; };
+  if (m.ailment == AIL_CONFUSE) {
+    if (!foe.confuseTurns) { foe.confuseTurns = 2 + chanceRoll(battle, luck, salt + 6) % 3; note = NOTE_CONFUSED; }
+  } else if (foe.ailment == AIL_NONE) {
+    if ((m.ailment == AIL_BURN && isType(TYPE_FIRE)) || (m.ailment == AIL_FREEZE && isType(TYPE_ICE)) ||
+        (m.ailment == AIL_POISON && isType(TYPE_POISON)) || (m.ailment == AIL_PARA && isType(TYPE_ELECTRIC)))
+      return;
+    foe.ailment = m.ailment;
+    if (m.ailment == AIL_SLEEP) foe.ailTurns = 2 + chanceRoll(battle, luck, salt + 6) % 3;
+    if (m.ailment == AIL_PARA) note = NOTE_PARALYZED;
+    if (m.ailment == AIL_BURN) note = NOTE_BURNED;
+    if (m.ailment == AIL_POISON) note = NOTE_POISONED;
+  }
+}
+
+void chip(Fighter &f, Fighter &other) {
+  if (f.hp == 0 || (f.side.ailment != AIL_BURN && f.side.ailment != AIL_POISON)) return;
+  applyHit(f.hp, f.maxHp / 16 ? f.maxHp / 16 : 1, other.dealt);
+}
+
+uint8_t enemyChoice(const BattleRuntime &battle, uint8_t luck) {
+  uint8_t n = 0;
+  while (n < MOVE_SLOTS && battle.enemySide.moves[n]) n++;
+  return n ? battle.enemySide.moves[chanceRoll(battle, luck, 90) % n] : 0;
+}
+
+int priorityOf(uint8_t mv) {
+  return mv && mv < MOVE_COUNT && MOVE_TBL[mv].effect == EF_PRIORITY ? MOVE_TBL[mv].param : 0;
+}
+
+// A turn where either side has moves: the player's action against the enemy's move.
+void movesTurn(BattleRuntime &battle, BattleAction action, uint8_t luck, uint8_t slot,
+               BattleTurnResult &turn) {
+  const uint8_t mine = action == BATTLE_MOVE && slot < MOVE_SLOTS ? battle.playerSide.moves[slot] : 0;
+  const uint8_t theirs = enemyChoice(battle, luck);
+  Fighter me = { battle.player, battle.playerSide, battle.playerHp, battle.playerMaxHp, battle.playerDamageTotal };
+  Fighter foe = { battle.enemy, battle.enemySide, battle.enemyHp, battle.enemyMaxHp, battle.enemyDamageTotal };
+
+  const bool dodge = action == BATTLE_DODGE && theirs && MOVE_TBL[theirs].cat != MC_STATUS;
+  auto enemyTurn = [&]() {
+    if (dodge && luck < 85) {
+      turn.playerDodged = true;
+      battle.counterReady = true;
+      turn.counterReady = true;
+      turn.enemyMove = theirs;
+      turn.enemyNote = NOTE_MISSED;
+      return;
+    }
+    turn.playerGuarded = action == BATTLE_REST;
+    uint16_t healed = 0;
+    useMove(battle, foe, me, theirs, 99 - luck, 40, false, action == BATTLE_REST ? 70 : 100, dodge,
+            turn.enemyDamage, healed, turn.enemyNote, turn.enemyMove);
+  };
+  auto myTurn = [&]() {
+    if (action != BATTLE_MOVE) return;
+    const bool boosted = battle.counterReady && mine < MOVE_COUNT && MOVE_TBL[mine].cat != MC_STATUS;
+    useMove(battle, me, foe, mine, luck, 10, boosted, 100, false,
+            turn.playerDamage, turn.playerHeal, turn.playerNote, turn.playerMove);
+    if (boosted && turn.playerDamage) { turn.counterUsed = true; battle.counterReady = false; }
+    turn.playerTypePct = mine && mine < MOVE_COUNT ? effectVs(MOVE_TBL[mine].type, battle.enemy) : 100;
+  };
+
+  const int pa = priorityOf(mine), pb = priorityOf(theirs);
+  const bool enemyFirst = action == BATTLE_MOVE &&
+      (pa != pb ? pb > pa : speedOf(battle.enemy, battle.enemySide) > speedOf(battle.player, battle.playerSide));
+  if (enemyFirst) { enemyTurn(); myTurn(); }
+  else { myTurn(); enemyTurn(); }
+
+  chip(me, foe);
+  chip(foe, me);
+}
 }  // namespace
 
 uint8_t battleTypeEffectPct(uint8_t attackType, uint8_t defendType1, uint8_t defendType2) {
@@ -279,7 +489,7 @@ BattleRuntime beginBattleRuntime(const BattleStats &player, const BattleStats &e
   return battle;
 }
 
-BattleTurnResult stepBattle(BattleRuntime &battle, BattleAction action, uint8_t luckRoll) {
+BattleTurnResult stepBattle(BattleRuntime &battle, BattleAction action, uint8_t luckRoll, uint8_t slot) {
   BattleTurnResult turn = {};
   if (finished(battle)) {
     turn.battleEnded = true;
@@ -306,7 +516,16 @@ BattleTurnResult stepBattle(BattleRuntime &battle, BattleAction action, uint8_t 
     uint16_t missing = battle.playerMaxHp - battle.playerHp;
     turn.playerHeal = heal > missing ? missing : heal;
     battle.playerHp += turn.playerHeal;
-  } else if (isAttackAction(action)) {
+  }
+
+  if (battle.playerSide.moves[0] || battle.enemySide.moves[0]) {
+    movesTurn(battle, action, luck, slot, turn);
+    turn.battleEnded = finished(battle);
+    turn.playerWon = turn.battleEnded ? winner(battle) : false;
+    return turn;
+  }
+
+  if (isAttackAction(action)) {
     uint8_t dodgeChance = enemyDodgeChance(battle, action);
     turn.enemyDodged = ((uint16_t)luck + battle.enemy.spe / 2) % 100 < dodgeChance;
     if (!turn.enemyDodged) {

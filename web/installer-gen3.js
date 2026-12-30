@@ -191,7 +191,7 @@ async function loadBundles(paths) {
   const totalFiles = 774;
   const expectedCounts = {
     'sprites.pak': 503,
-    'sprites-gen3-update.pak': 271
+    'sprites-gen3-update.pak': 279
   };
   try {
     for (let packageIndex = 0; packageIndex < paths.length; packageIndex++) {

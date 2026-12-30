@@ -1,8 +1,8 @@
 CXX ?= c++
 CXXFLAGS ?= -std=c++17 -Wall -Wextra -Werror -I../tests/stubs -I..
 
-PET_TEST_OBJS = build/pet_tests.o build/pet.o build/species_chirp.o build/thumb_format.o build/audio_stub.o
-BATTLE_TEST_OBJS = build/battle_tests.o build/battle.o
+PET_TEST_OBJS = build/pet_tests.o build/pet.o build/moveset.o build/species_chirp.o build/thumb_format.o build/audio_stub.o
+BATTLE_TEST_OBJS = build/battle_tests.o build/battle.o build/moveset.o
 
 .PHONY: test web-test clean
 
@@ -24,6 +24,9 @@ build/pet_tests.o: pet_tests.cpp ../pet.h ../dex.h | build
 
 build/pet.o: ../pet.cpp ../pet.h ../dex.h ../audio.h | build
 	$(CXX) $(CXXFLAGS) -c ../pet.cpp -o $@
+
+build/moveset.o: ../moveset.cpp ../moveset.h ../moves.h ../dex.h | build
+	$(CXX) $(CXXFLAGS) -c ../moveset.cpp -o $@
 
 build/species_chirp.o: ../species_chirp.cpp ../species_chirp.h ../dex.h | build
 	$(CXX) $(CXXFLAGS) -c ../species_chirp.cpp -o $@

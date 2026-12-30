@@ -4,7 +4,7 @@
 [![MakerWorld](https://img.shields.io/badge/MakerWorld-3D%20case-00AE42?logo=bambulab&logoColor=white)](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)
 ![Board](https://img.shields.io/badge/board-ESP32--S3%20round%20AMOLED-E7352C?logo=espressif&logoColor=white)
 ![Firmware](https://img.shields.io/badge/firmware-v1.37.0--gentle-2F9D8A)
-![Pokédex](https://img.shields.io/badge/Pok%C3%A9mon-386-E8503A)
+![Pokédex](https://img.shields.io/badge/Pok%C3%A9mon-390-E8503A)
 ![Languages](https://img.shields.io/badge/languages-6-FFCB05)
 
 A relaxed fork of [ShadowEnemyx/TamaPoke](https://github.com/ShadowEnemyx/TamaPoke)
@@ -62,7 +62,9 @@ Use desktop **Chrome or Edge**:
 
 1. Connect the board by USB and flash the firmware. **Keep Erase device
    unchecked** to keep the save.
-2. New or empty microSD only: reconnect and load the sprites (all 386 Pokémon).
+2. New or empty microSD only: reconnect and load the sprites (all 390 Pokémon).
+3. Updating a card that already has the sprites: load the update pack again to
+   get Cori and Coralyn.
 
 No ZIP, Arduino project or manual `.bin` download is required. The site is built
 from `main` by GitHub Actions ([`pages.yml`](.github/workflows/pages.yml)): it
@@ -73,14 +75,17 @@ compiles the firmware, validates it and publishes it with the sprite packs.
 
 ## Highlights
 
-- 386 Pokémon from Kanto, Johto and Hoenn, including Shiny variants
+- 386 Pokémon from Kanto, Johto and Hoenn plus Cori and three Coralyn, including
+  Shiny variants
 - region and starter selection on a new save and after a release: every first
   stage and single-stage Pokémon (legendaries included), 9 per page
 - six UI languages: English, German, Spanish, French, Italian and Portuguese
 - evolution with branching, day/night, bond and stat conditions
 - evolution care gate: strictly three of four needs above 40
 - persistent Pokédex/Box with raised and caught markers
-- wild battles, catching, training, five minigames and daily goals
+- free wild battles with [four moves per Pokémon](#moves), [catching](#wild-battles)
+  of every species, training, five minigames and daily goals
+- [evolution stones](#evolution-stones) and the original [Cori and Coralyn](#cori-and-coralyn)
 - expeditions with a small persistent item inventory, Hoenn tour sites and optional
   walking goals (250 / 500 / 1,000 steps) that earn one extra item
 - profile, personality, medals, collector ranks and cosmetic frames
@@ -213,12 +218,28 @@ endorsed by Nintendo, Game Freak or The Pokémon Company.
 
 See [CREDITS.md](CREDITS.md) for complete attribution.
 
-## Cori and Coralyn
+## Wild battles
 
-This fork adds its own creatures: **Cori** (#387, Normal), a starter at the
-end of the Hoenn list, evolves with a Water, Fire or Leaf stone into the Water,
-Fire or Grass **Coralyn** (#388-390). Their art, shinies included, is drawn by the
-scripts in `tools/custom_mons/`; `pack.py` writes the sprite files.
+- **Free.** Winning or losing costs no energy, food or happiness.
+- **Rewards:** training, bond, a stone every third win and a chance to catch.
+- **Every species can turn up and be caught.** Legendaries are rare (about 3 in
+  100) and harder to catch (10-25% per win).
+- Tap ATTACK and pick one of your four moves, or DODGE or REST (twice a battle).
+
+## Moves
+
+Each Pokémon knows up to four moves, and the wild ones use theirs.
+
+- A new move is learned on reaching its level, or on evolving.
+- With a free slot it is learned at once. With four, the home screen asks which
+  one to replace; SKIP keeps the old four.
+- Moves have type, power and accuracy. Some poison, burn, paralyse, freeze or
+  confuse, raise or lower stats, heal, or take two turns.
+- A Pokémon you already had gets its best four for its level.
+
+Move and learnset data come from
+[DylanPDao/TamaPoke](https://github.com/DylanPDao/TamaPoke) (MIT), generated into
+`moves.h` by `python tools/gen_moves.py`.
 
 ## Evolution stones
 
@@ -227,7 +248,9 @@ them in Generations 1 to 3. Every third battle win gives one, preferring a stone
 your current Pokémon can use. Stones are kept between Pokémon (up to 9 of each)
 and are shown on the PROGRESS card. No level is needed; the stone is used up.
 
-## Wild battles
+## Cori and Coralyn
 
-Every species can turn up and be caught, legendaries included (rarely, and they
-are harder to catch). Battles cost no energy, food or happiness, win or lose.
+This fork adds its own creatures: **Cori** (#387, Normal), a starter at the
+end of the Hoenn list, evolves with a Water, Fire or Leaf stone into the Water,
+Fire or Grass **Coralyn** (#388-390), shinies included. Their art is drawn by the
+scripts in `tools/custom_mons/`; `pack.py` writes the sprite files.

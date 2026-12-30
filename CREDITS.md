@@ -51,3 +51,10 @@ TamaPoke's own code (firmware and tools) is original work.
 
 `tools/emu/` is partly adapted from [DylanPDao/TamaPoke](https://github.com/DylanPDao/TamaPoke)
 (MIT); its font is from Adafruit_GFX (BSD). See `tools/emu/README.md`.
+
+## Moves
+
+The move list (`tools/dex_moves.py`), learnsets (`tools/dex_learnsets.py`, from
+[PokeAPI](https://pokeapi.co/)) and the move effects in `battle.cpp` and
+`moveset.cpp` are adapted from
+[DylanPDao/TamaPoke](https://github.com/DylanPDao/TamaPoke) (MIT).

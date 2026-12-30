@@ -1346,6 +1346,10 @@ void onTap(int16_t x, int16_t y) {
     battleTap(x, y);
     return;
   }
+  if (moveDialogOpen()) {
+    moveDialogTap(x, y);
+    return;
+  }
   if (petEventUntil && deadlineActive(millis(), petEventUntil) && inPetEventHit(x, y)) {
     acceptPetEvent();
     return;
@@ -1717,6 +1721,8 @@ void render() {
     if (deadlineReached(millis(), choiceUntil)) choiceKind = 0;
     else drawChoiceDialog();
   }
+
+  if (moveDialogOpen()) drawMoveDialog();
 
   gfx->flush();
 }
@@ -2683,6 +2689,9 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
   battleEnemy.hp = 0;
   battleResult = {};
   battleRun = beginBattleRuntime(battlePlayer, battleEnemy);
+  pet.syncMoves();
+  memcpy(battleRun.playerSide.moves, pet.moves, MOVE_SLOTS);
+  movesForLevel(battleDex, battleLevel, battleRun.enemySide.moves);
   battleTurn = {};
   battleReward = {};
   battleMsg[0] = 0;
@@ -2729,15 +2738,22 @@ void finishBattle() {
   }
 }
 
-void performBattleAction(BattleAction action) {
+void performBattleAction(BattleAction action, uint8_t slot = 0) {
   if (battleResolved) return;
   battleAttackMenuUntil = 0;
   battleLastAction = action;
-  battleTurn = stepBattle(battleRun, action, (uint8_t)random(100));
+  battleTurn = stepBattle(battleRun, action, (uint8_t)random(100), slot);
   if (battleTurn.restFailed) {
     snprintf(battleMsg, sizeof(battleMsg), T(S_NO_REST));
   } else if (battleTurn.counterReady) {
     snprintf(battleMsg, sizeof(battleMsg), T(S_COUNTER_READY));
+  } else if (battleTurn.playerMove || battleTurn.playerNote) {
+    const char *name = battleTurn.playerMove ? MOVE_TBL[battleTurn.playerMove].name : "";
+    if (battleTurn.playerNote == NOTE_HIT)
+      snprintf(battleMsg, sizeof(battleMsg), "%s %u%s", name, battleTurn.playerDamage,
+               battleTurn.playerTypePct > 100 ? "!" : "");
+    else
+      snprintf(battleMsg, sizeof(battleMsg), "%s %s", name, moveNoteText(battleTurn.playerNote));
   } else if (battleTurn.playerRested) {
     char healMsg[18];
     snprintf(healMsg, sizeof(healMsg), T(S_RESTED_FMT), battleTurn.playerHeal);
@@ -2764,12 +2780,61 @@ void performBattleAction(BattleAction action) {
   if (battleTurn.restFailed) sfxPlay(SFX_DENY);
   else if (battleTurn.counterReady) sfxPlay(SFX_COUNTER);
   else if (battleTurn.playerRested) sfxPlay(SFX_REST);
+  else if (battleTurn.playerDamage > 0 && battleTurn.playerTypePct > 100) sfxPlay(SFX_EFFECTIVE);
   else if (action == BATTLE_ATTACK_QUICK) sfxPlay(SFX_ATTACK_QUICK);
   else if (action == BATTLE_ATTACK_HEAVY) sfxPlay(SFX_ATTACK_HEAVY);
   else if (battleTurn.playerDamage > 0 && battleTurn.playerTypePct > 100) sfxPlay(SFX_EFFECTIVE);
   else if (battleTurn.playerDamage > 0 && battleTurn.playerTypePct < 100) sfxPlay(SFX_WEAK_HIT);
   else if (battleTurn.enemyDamage > 0) sfxPlay(SFX_ENEMY_HIT);
   else sfxPlay(battleTurn.playerDamage > 0 ? SFX_PLAY : SFX_TAP);
+}
+
+// ---------- moves ----------
+
+static const int MOVE_GRID_Y = 250;
+
+int8_t moveGridHit(int16_t x, int16_t y) {
+  for (uint8_t i = 0; i < MOVE_SLOTS; i++) {
+    int bx = 54 + (i % 2) * 182, by = MOVE_GRID_Y + (i / 2) * 50;
+    if (x >= bx && x <= bx + 176 && y >= by && y <= by + 46) return i;
+  }
+  return -1;
+}
+
+void drawMoveGrid(const uint8_t *moves) {
+  for (uint8_t i = 0; i < MOVE_SLOTS; i++) {
+    int bx = 54 + (i % 2) * 182, by = MOVE_GRID_Y + (i / 2) * 50;
+    if (!moves[i]) continue;
+    const MoveEntry &m = MOVE_TBL[moves[i]];
+    kBtn(bx, by, 176, 44, m.cat == MC_STATUS ? 0x4C98 : UI_BAR_BAD, m.name, 2);
+  }
+}
+
+// Asks which move to forget when a fifth one comes along.
+bool moveDialogOpen() {
+  if (!pet.moveOffer() || pet.isEgg() || pet.sleeping || pet.ceremony || pet.evolving()) return false;
+  if (screenOff || pet.awaitingStarter() || battleOpen || gameOpen || gameMenuOpen || sackOpen) return false;
+  if (cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen) return false;
+  return !feedMenuUntil && !confirmUntil && !choiceKind && !bathUntil && !wildPromptUntil && !petEventUntil;
+}
+
+void drawMoveDialog() {
+  kPanelRect(44, 92, 378, 300, 26);
+  kTextC(newMoveText(0), CX, 112, 2, kSub(), 300);
+  kTextC(MOVE_TBL[pet.moveOffer()].name, CX, 140, 3, K_GOLD, 300);
+  kTextC(newMoveText(1), CX, 196, 2, kInk(), 300);
+  drawMoveGrid(pet.moves);
+  kBtn(153, 354, 160, 32, kGhost(), newMoveText(2), 2);
+}
+
+void moveDialogTap(int16_t x, int16_t y) {
+  int8_t slot = moveGridHit(x, y);
+  if (slot >= 0) pet.acceptMove(slot);
+  else if (x >= 153 && x <= 313 && y >= 354 && y <= 390) pet.declineMove();
+  else return;
+  sfxPlay(SFX_TAP);
+  markUiDirty();
+  lockTouchBrief();
 }
 
 void battleTap(int16_t x, int16_t y) {
@@ -2806,12 +2871,9 @@ void battleTap(int16_t x, int16_t y) {
     return;
   }
   if (battleAttackMenuUntil) {
-    if (x >= 66 && x <= 232 && y >= 292 && y <= 352) {
-      performBattleAction(BATTLE_ATTACK_QUICK);
-      return;
-    }
-    if (x >= 234 && x <= 400 && y >= 292 && y <= 352) {
-      performBattleAction(BATTLE_ATTACK_HEAVY);
+    int8_t slot = moveGridHit(x, y);
+    if (slot >= 0 && battleRun.playerSide.moves[slot]) {
+      performBattleAction(BATTLE_MOVE, slot);
       return;
     }
     battleAttackMenuUntil = 0;
@@ -3060,20 +3122,27 @@ void renderBattle() {
   } else {
     char roundBuf[14];
     snprintf(roundBuf, sizeof(roundBuf), T(S_ROUND_SHORT_FMT), battleRun.round + 1);
-    if (!battleAttackMenuUntil) kTextC(roundBuf, CX, 300, 2, kSub(), 160);
+    if (!battleAttackMenuUntil) {
+      if (battleTurn.enemyMove || battleTurn.enemyNote) {  // what the wild one just did
+        char line[32];
+        const char *name = battleTurn.enemyMove ? MOVE_TBL[battleTurn.enemyMove].name : "";
+        if (battleTurn.enemyNote == NOTE_HIT) snprintf(line, sizeof(line), "%s -%u", name, battleTurn.enemyDamage);
+        else snprintf(line, sizeof(line), "%s %s", name, moveNoteText(battleTurn.enemyNote));
+        kTextC(line, CX, 298, 2, UI_BAR_BAD, 300);
+      } else {
+        kTextC(roundBuf, CX, 300, 2, kSub(), 160);
+      }
+    }
     if (battleMsg[0] && !battleAttackMenuUntil) {
       kChip(CX, 322, battleMsg, K_BLUE);
-      if (battleTurn.enemyDamage > 0) {
+      if (battleTurn.enemyDamage > 0 && !battleTurn.enemyMove) {
         char eb[16];
         snprintf(eb, sizeof(eb), "-%u", battleTurn.enemyDamage);
         kTextC(eb, CX, 354, 2, UI_BAR_BAD, 80);
       }
     }
 
-    if (battleAttackMenuUntil) {
-      kBtn(78, 296, 150, 46, UI_BAR_BAD, T(S_QUICK_ATTACK), 2);
-      kBtn(238, 296, 150, 46, UI_BAR_WARN, T(S_HEAVY_ATTACK), 2);
-    }
+    if (battleAttackMenuUntil) drawMoveGrid(battleRun.playerSide.moves);
 
     char restLabel[18];
     snprintf(restLabel, sizeof(restLabel), "%s %u", T(S_REST), battleRun.restUsesLeft);

@@ -670,8 +670,8 @@ void Pet::registerCaught(int16_t dex, bool shinyVariant) {
 uint8_t Pet::catchChanceForWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel, bool closeWin) const {
   if (wildDex < 1 || wildDex > DEX_COUNT) return 0;
   const DexEntry &wild = DEX_TBL[wildDex];
-  if (wild.rarity == R_LEGENDARIO) return 0;
-  int chance = wild.rarity == R_RARO ? 28 : 55;
+  const bool legend = wild.rarity == R_LEGENDARIO;
+  int chance = legend ? 12 : wild.rarity == R_RARO ? 28 : 55;
   int levelGap = (int)wildLevel - (int)(petLevel ? petLevel : 1);
   if (levelGap > 0) chance -= levelGap * 4;
   else if (levelGap < 0) chance += (-levelGap) * 2;
@@ -681,6 +681,7 @@ uint8_t Pet::catchChanceForWild(int16_t wildDex, uint8_t wildLevel, uint8_t petL
   if (wild.rarity == R_RARO && chance > 60) chance = 60;
   if (chance > 75) chance = 75;
   if (chance < 10) chance = 10;
+  if (legend && chance > 25) chance = 25;  // possible, but worth a few tries
   return (uint8_t)chance;
 }
 
@@ -1441,8 +1442,6 @@ BattleReward Pet::applyBattleWin(int16_t wildDex, bool closeWin) {
   battleStreak++;
   if (battleStreak > bestBattleStreak) bestBattleStreak = battleStreak;
   joy = clamp100((int)joy + 8 + (closeWin ? 4 : 0));
-  energy = dropTo(energy, 8, 20);
-  fullness = dropTo(fullness, 3, 10);
   addBond(closeWin ? 3 : 2);
   registerCare();
   noteDailyGoal(DAILY_GOAL_BATTLE, 1);
@@ -1453,10 +1452,7 @@ BattleReward Pet::applyBattleWin(int16_t wildDex, bool closeWin) {
 void Pet::applyBattleLoss() {
   if (ceremony != CER_NONE || isEgg()) return;
   battleLosses++;
-  battleStreak = 0;
-  joy = dropTo(joy, 12, 20);
-  energy = dropTo(energy, 18, 20);
-  fullness = dropTo(fullness, 4, 10);
+  battleStreak = 0;  // losing costs nothing else
   save();
 }
 

@@ -2552,7 +2552,7 @@ void maybeOfferWildEncounter(uint32_t now) {
   lastWildCheck = now;
   if (deadlineActive(now, nextWildEligible)) return;
   if (!mainScreenReadyForWild()) return;
-  int16_t cand = pickWildSpecies((uint8_t)random(100), currentDayPhase());
+  int16_t cand = pickWildSpecies((uint8_t)random(100), currentDayPhase(), random(30000));
   uint8_t phase = currentDayPhase();
   uint8_t chance = (phase == 3) ? 4 : (phase == 0 ? 7 : 8);
   if (phase == 3 && cand >= 1 && cand <= DEX_COUNT) {
@@ -2674,7 +2674,7 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
   } else {
     uint8_t speciesRoll = random(100);
     uint8_t levelRoll = random(100);
-    battleDex = pickWildSpecies(speciesRoll, currentDayPhase());
+    battleDex = pickWildSpecies(speciesRoll, currentDayPhase(), random(30000));
     battleLevel = wildLevelFor(pet.level(), levelRoll);
   }
   battleShiny = forcedShiny < 0 ? (random(4096) < pet.stepShinyChancePer4096()) : forcedShiny != 0;

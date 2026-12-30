@@ -226,3 +226,8 @@ Fire, Water, Thunder, Leaf, Moon and Sun stones evolve the Pokémon that need
 them in Generations 1 to 3. Every third battle win gives one, preferring a stone
 your current Pokémon can use. Stones are kept between Pokémon (up to 9 of each)
 and are shown on the PROGRESS card. No level is needed; the stone is used up.
+
+## Wild battles
+
+Every species can turn up and be caught, legendaries included (rarely, and they
+are harder to catch). Battles cost no energy, food or happiness, win or lose.

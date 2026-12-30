@@ -227,28 +227,28 @@ static bool wildTypePreferred(uint8_t type1, uint8_t type2, uint8_t phase) {
   }
 }
 
-int16_t pickWildSpecies(uint8_t roll, uint8_t phase) {
+// Any species can turn up, so all of them can be caught: legendaries rarely,
+// rare species and evolved forms less often than the rest. The time of day
+// still favours some types.
+int16_t pickWildSpecies(uint8_t roll, uint8_t phase, uint16_t pick) {
   int16_t pool[DEX_COUNT];
   int count = 0;
-  uint8_t targetRarity = (roll % 100) < 25 ? R_RARO : R_COMUN;
+  const uint8_t r = roll % 100;
+  const uint8_t target = r < 3 ? R_LEGENDARIO : r < 23 ? R_RARO : r < 43 ? R_EVO : R_COMUN;
 
-  auto fill = [&](uint8_t rarity, bool prefer) {
+  auto fill = [&](bool prefer) {
     count = 0;
     for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
       const DexEntry &entry = DEX_TBL[dex];
-      if (entry.rarity != rarity) continue;
+      if (entry.rarity != target) continue;
       if (prefer && !wildTypePreferred(entry.type1, entry.type2, phase)) continue;
       pool[count++] = dex;
     }
   };
 
-  fill(targetRarity, true);
-  if (count == 0) fill(targetRarity, false);
-  if (count == 0 && targetRarity == R_RARO) {
-    fill(R_COMUN, true);
-    if (count == 0) fill(R_COMUN, false);
-  }
-  return count > 0 ? pool[roll % count] : 1;
+  fill(true);
+  if (count == 0) fill(false);
+  return count > 0 ? pool[pick % count] : 1;  // the roll alone cannot reach past 100
 }
 
 BattleStats wildBattleStats(int16_t dex, uint8_t level) {

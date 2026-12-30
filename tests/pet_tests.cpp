@@ -668,14 +668,15 @@ static void testCatchChanceAndRolls() {
   EXPECT_TRUE(common > rare);
   EXPECT_TRUE(highLevel < common);
   EXPECT_TRUE(close > common);
-  EXPECT_EQ(pet.catchChanceForWild(144, 5, 5, true), 0);
+  uint8_t legend = pet.catchChanceForWild(144, 5, 5, true);
+  EXPECT_TRUE(legend >= 10 && legend <= 25 && legend < rare);
 
   EXPECT_TRUE(pet.tryCatchWild(66, 5, 5, false, common - 1));
   EXPECT_TRUE(pet.isCaught(66));
   EXPECT_TRUE(!pet.tryCatchWild(95, 5, 5, false, 99));
   EXPECT_TRUE(!pet.isCaught(95));
-  EXPECT_TRUE(!pet.tryCatchWild(144, 5, 5, true, 0));
-  EXPECT_TRUE(!pet.isCaught(144));
+  EXPECT_TRUE(pet.tryCatchWild(144, 5, 5, true, 0));
+  EXPECT_TRUE(pet.isCaught(144));
 }
 
 static void testRespectCatchIsLimitedAndHasNoCareReward() {
@@ -689,7 +690,7 @@ static void testRespectCatchIsLimitedAndHasNoCareReward() {
   EXPECT_TRUE(respect < normal);
   EXPECT_TRUE(respect >= 5);
   EXPECT_TRUE(respect <= 25);
-  EXPECT_EQ(pet.respectCatchChanceForWild(144, 5, 5), 0);
+  EXPECT_TRUE(pet.respectCatchChanceForWild(144, 5, 5) > 0);  // even after a loss
 
   EXPECT_TRUE(pet.tryRespectCatchWild(66, 5, 5, respect - 1));
   EXPECT_TRUE(pet.isCaught(66));
@@ -734,6 +735,7 @@ static void testBattleRewardsAndProgression() {
   pet.energy = 25;
   pet.fullness = 12;
   pet.bond = 4;
+  const uint8_t energyBefore = pet.energy, fullBefore = pet.fullness;
 
   BattleReward common = pet.applyBattleWin(66, false);  // MACHOP: high ATK -> trains DEF
 
@@ -741,8 +743,8 @@ static void testBattleRewardsAndProgression() {
   EXPECT_EQ(common.amount, 1);
   EXPECT_EQ(pet.trDef, 100);
   EXPECT_EQ(pet.joy, 58);
-  EXPECT_EQ(pet.energy, 20);
-  EXPECT_EQ(pet.fullness, 10);
+  EXPECT_EQ(pet.energy, energyBefore);
+  EXPECT_EQ(pet.fullness, fullBefore);
   EXPECT_TRUE(pet.bond >= 6);
   EXPECT_EQ(pet.battleWins, 1);
   EXPECT_EQ(pet.battleStreak, 1);
@@ -772,9 +774,9 @@ static void testBattleRewardsAndProgression() {
   EXPECT_EQ(pet.battleLosses, 1);
   EXPECT_EQ(pet.battleStreak, 0);
   EXPECT_EQ(pet.bestBattleStreak, 3);
-  EXPECT_EQ(pet.joy, 20);
-  EXPECT_EQ(pet.energy, 20);
-  EXPECT_EQ(pet.fullness, 10);
+  EXPECT_EQ(pet.joy, 21);  // a loss costs nothing
+  EXPECT_EQ(pet.energy, 22);
+  EXPECT_EQ(pet.fullness, 11);
 }
 
 static void testExpeditionStartAndClaim() {

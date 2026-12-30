@@ -722,6 +722,24 @@ static void testMovesSurviveABackup() {
   EXPECT_EQ(pet.moves[3], MV_SURF);
 }
 
+static void testBattleWinsGiveExp() {
+  Pet pet = hatchedPet(4);
+  const uint8_t start = pet.level();
+  EXPECT_EQ(pet.applyBattleWin(66, false).xp, 20);
+  EXPECT_EQ(pet.applyBattleWin(95, true).xp, 40);  // rare and close
+  EXPECT_EQ(pet.level(), start + 1);
+  pet.applyBattleLoss();
+  EXPECT_EQ(pet.battleXp, 60u);
+  uint8_t image[Pet::BACKUP_MAX_BYTES];
+  size_t size = pet.exportBackup(image, sizeof(image));
+  pet.battleXp = 0;
+  EXPECT_TRUE(!pet.importBackup(image, size - 1));
+  EXPECT_TRUE(pet.importBackup(image, size));
+  EXPECT_EQ(pet.battleXp, 60u);
+  pet.battleXp = 100UL * MINUTES_PER_LEVEL;
+  EXPECT_EQ(pet.applyBattleWin(66, false).xp, 0);
+}
+
 static void testEverySpeciesHasAMove() {
   for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
     uint8_t moves[MOVE_SLOTS];
@@ -1420,6 +1438,7 @@ int main() {
   testMovesAreLearnedByLevelAndEvolution();
   testCoralynLearnsItsMovesOnEvolving();
   testMovesSurviveABackup();
+  testBattleWinsGiveExp();
   testEverySpeciesHasAMove();
   testRespectCatchIsLimitedAndHasNoCareReward();
   testCareBonusCapsStreakContribution();

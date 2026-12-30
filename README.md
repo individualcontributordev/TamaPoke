@@ -225,7 +225,9 @@ See [CREDITS.md](CREDITS.md) for complete attribution.
 ## Wild battles
 
 - **Free.** Winning or losing costs no energy, food or happiness.
-- **Rewards:** training, bond, a stone every third win and a chance to catch.
+- **Rewards:** EXP, training, bond, a stone every third win and a chance to catch.
+- **EXP:** a win gives 20, plus 10 for a rare opponent and 10 for a close fight.
+  60 EXP is one level. Levels still rise on their own, one an hour.
 - **Every species can turn up and be caught.** Legendaries are rare (about 3 in
   100) and harder to catch (10-25% per win).
 - Tap ATTACK and pick one of your four moves, or DODGE or REST (twice a battle).

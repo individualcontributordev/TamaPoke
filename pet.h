@@ -120,6 +120,7 @@ struct BattleReward {
   uint8_t stone = 0;  // evolution stone won with this battle, 0 = none
   BattleRewardStat stat = BATTLE_REWARD_NONE;
   uint8_t amount = 0;
+  uint8_t xp = 0;
 };
 
 // Starters: every species that is not an evolution of another one, so first
@@ -173,6 +174,7 @@ public:
   bool berryKnown = false;  // already found its favourite food
   bool shiny = false;       // variante de color rara (se sortea en el huevo)
   uint32_t ageMinutes = 0;
+  uint32_t battleXp = 0;  // EXP won in wild battles
   int16_t speciesId = -1;      // numero de Pokedex (1-DEX_COUNT), -1 = huevo
   int16_t prevSpeciesId = -1;  // para la animacion de evolucion
   uint8_t careMistakes = 0;   // descuidos: cada uno retrasa la evolucion 1 nivel
@@ -342,11 +344,13 @@ public:
   bool awaitingStarter() const { return starterPick; }
   uint8_t pastCount() const { return pastN; }
   const PastPet &pastAt(uint8_t i) const { return past[pastN - 1 - i]; }  // newest first
-  void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; ageMinutes = 0; eggTaps = 0; save(); }
+  void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; ageMinutes = 0; battleXp = 0; eggTaps = 0; save(); }
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)
   void dbgRunawayReady() { fullness = joy = energy = hygiene = 0; neglectTicks = RUNAWAY_TICKS; }  // test
+  // A level takes MINUTES_PER_LEVEL points: one a minute, plus battle EXP.
+  uint32_t levelPoints() const { return ageMinutes + battleXp; }
   uint8_t level() const {
-    uint32_t raw = 1UL + ageMinutes / MINUTES_PER_LEVEL;
+    uint32_t raw = 1UL + levelPoints() / MINUTES_PER_LEVEL;
     return raw > 100UL ? 100 : (uint8_t)raw;
   }
   bool isRegistered(int16_t dex) const {

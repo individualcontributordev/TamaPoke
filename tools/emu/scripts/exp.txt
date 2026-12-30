@@ -1,0 +1,60 @@
+# Winning a wild battle gives EXP
+expect starter=1 egg=1 region=255
+tap 133 165          # Kanto
+tap 233 220
+tap 233 233
+tap 233 233
+tap 233 233
+wait 8000
+species 4            # Charmander
+wait 500
+battle 10 1          # a weak wild Caterpie
+tap 128 376          # attack
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+tap 128 376
+wait 300
+tap 150 272
+wait 2500
+shot 40_exp_win

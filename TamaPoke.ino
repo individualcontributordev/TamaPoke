@@ -3114,7 +3114,16 @@ void renderBattle() {
     char rounds[20], damage[28];
     snprintf(rounds, sizeof(rounds), T(S_ROUNDS_FMT), battleRun.round);
     snprintf(damage, sizeof(damage), T(S_DAMAGE_FMT), battleRun.playerDamageTotal, battleRun.enemyDamageTotal);
-    kTextC(rounds, CX, 316, 2, kInk(), 300);
+    if (battleTurn.playerWon && battleReward.xp) {
+      char xp[24];
+      if (pet.level() > battlePlayer.level)
+        snprintf(xp, sizeof(xp), "+%u EXP  Lv.%u!", battleReward.xp, pet.level());
+      else
+        snprintf(xp, sizeof(xp), "+%u EXP", battleReward.xp);
+      kTextC(xp, CX, 316, 2, kInk(), 300);
+    } else {
+      kTextC(rounds, CX, 316, 2, kInk(), 300);
+    }
     if (battleTurn.playerWon && battleReward.stone)
       kTextC(stoneName(battleReward.stone), CX, 336, 2, K_GOLD, 300);
     else
@@ -3935,7 +3944,7 @@ void drawStoneBag(int y) {
 
 void renderCardProgress() {
   kTitle(T(S_PROGRESS), UI_BAR_OK);
-  uint8_t into = pet.ageMinutes % MINUTES_PER_LEVEL;
+  uint8_t into = pet.levelPoints() % MINUTES_PER_LEVEL;
   char lv[10], nx[26];
   snprintf(lv, sizeof(lv), T(S_LVL_FMT), pet.level());
   snprintf(nx, sizeof(nx), T(S_NEXT_LVL_FMT), MINUTES_PER_LEVEL - into, pet.level() + 1);

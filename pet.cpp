@@ -23,7 +23,9 @@ constexpr uint16_t BACKUP_VERSION_PAST = 3;
 constexpr uint16_t BACKUP_VERSION_STONES = 4;
 constexpr uint16_t BACKUP_VERSION_MOVES = 5;  // base, stones, moves, records
 constexpr size_t MOVE_BLOCK = MOVE_SLOTS + 1 + MOVE_QUEUE + 2;
-static_assert(sizeof(PetBackup) + STONE_COUNT + MOVE_BLOCK + PAST_MAX * sizeof(PastPet) <= Pet::BACKUP_MAX_BYTES, "backup buffer too small");
+constexpr uint16_t BACKUP_VERSION_XP = 6;  // base, stones, moves, EXP, records
+constexpr size_t XP_BLOCK = sizeof(uint32_t);
+static_assert(sizeof(PetBackup) + STONE_COUNT + MOVE_BLOCK + XP_BLOCK + PAST_MAX * sizeof(PastPet) <= Pet::BACKUP_MAX_BYTES, "backup buffer too small");
 uint32_t backupChecksum(const uint8_t *data, size_t length) { uint32_t v=2166136261UL; for(size_t i=0;i<length;i++) v=(v^data[i])*16777619UL; return v; }
 }
 
@@ -107,6 +109,7 @@ void Pet::newEgg() {
   hygiene = 100;
   poops = 0;
   ageMinutes = 0;
+  battleXp = 0;
   lastPetInteractMinute = 0;
   evoDeclinedLv = 0;
   evoDeclinedAge = 0;
@@ -220,7 +223,7 @@ void Pet::tick() {
     return;
   }
 
-  if (ageMinutes % MINUTES_PER_LEVEL == 0) sfxPlay(SFX_LEVEL);  // subio de nivel (despierto)
+  if (levelPoints() % MINUTES_PER_LEVEL == 0) sfxPlay(SFX_LEVEL);  // subio de nivel (despierto)
 
   bool careTick = ageMinutes % CARE_SLOW == 0;
   if (careTick) {
@@ -297,16 +300,19 @@ size_t Pet::exportBackup(uint8_t *out, size_t capacity) const {
   bool anyStone = false;
   for (uint8_t i = 0; i < STONE_COUNT; i++) anyStone |= stones[i] != 0;
   const bool anyMove = movesDex != 0;
-  const size_t mid = anyMove ? STONE_COUNT + MOVE_BLOCK : anyStone ? STONE_COUNT : 0;
+  const bool anyXp = battleXp != 0;
+  const size_t mid = anyXp ? STONE_COUNT + MOVE_BLOCK + XP_BLOCK
+                           : anyMove ? STONE_COUNT + MOVE_BLOCK : anyStone ? STONE_COUNT : 0;
   const size_t extra = sizeof(PastPet) * pastN, total = sizeof(b) + mid + extra;
   if (capacity < total) return 0;
   if (mid || extra) {
-    b.version = anyMove ? BACKUP_VERSION_MOVES : anyStone ? BACKUP_VERSION_STONES : BACKUP_VERSION_PAST;
+    b.version = anyXp ? BACKUP_VERSION_XP : anyMove ? BACKUP_VERSION_MOVES : anyStone ? BACKUP_VERSION_STONES : BACKUP_VERSION_PAST;
     b.length = total;
   }
   memcpy(out,&b,sizeof(b)); memcpy(out+sizeof(b)+mid,past,extra);
   if (mid) memcpy(out+sizeof(b), stones, STONE_COUNT);
-  if (anyMove) packMoves(out + sizeof(b) + STONE_COUNT);
+  if (anyMove || anyXp) packMoves(out + sizeof(b) + STONE_COUNT);
+  if (anyXp) memcpy(out + sizeof(b) + STONE_COUNT + MOVE_BLOCK, &battleXp, XP_BLOCK);
   uint32_t sum=backupChecksum(out,total); memcpy(out+8,&sum,4);
   return total;
 }
@@ -315,9 +321,10 @@ bool Pet::importBackup(const uint8_t *data, size_t length) {
   uint16_t kind = 0;
   if (data && length >= sizeof(PetBackup)) memcpy(&kind, data + 4, 2);
   // older images keep the records and stones already on the board
-  if (kind != BACKUP_VERSION_PAST && kind != BACKUP_VERSION_STONES && kind != BACKUP_VERSION_MOVES) return importBase(data, length);
-  const bool hasStones = kind != BACKUP_VERSION_PAST, hasMoves = kind == BACKUP_VERSION_MOVES;
-  const size_t head = sizeof(PetBackup) + (hasStones ? STONE_COUNT : 0) + (hasMoves ? MOVE_BLOCK : 0);
+  if (kind != BACKUP_VERSION_PAST && kind != BACKUP_VERSION_STONES && kind != BACKUP_VERSION_MOVES && kind != BACKUP_VERSION_XP) return importBase(data, length);
+  const bool hasStones = kind != BACKUP_VERSION_PAST, hasXp = kind == BACKUP_VERSION_XP,
+             hasMoves = kind == BACKUP_VERSION_MOVES || hasXp;
+  const size_t head = sizeof(PetBackup) + (hasStones ? STONE_COUNT : 0) + (hasMoves ? MOVE_BLOCK : 0) + (hasXp ? XP_BLOCK : 0);
   if (length < head) return false;
   const size_t extra = length - head;
   uint16_t storedLength; memcpy(&storedLength, data + 6, 2);
@@ -346,6 +353,10 @@ bool Pet::importBackup(const uint8_t *data, size_t length) {
   if (hasStones) {
     memcpy(stones, data + sizeof(PetBackup), STONE_COUNT);
     prefs.putBytes("stones", stones, sizeof(stones));
+  }
+  if (hasXp) {  // before the moves, which depend on the level
+    memcpy(&battleXp, data + sizeof(PetBackup) + STONE_COUNT + MOVE_BLOCK, XP_BLOCK);
+    prefs.putUInt("xp", battleXp);
   }
   if (hasMoves && unpackMoves(data + sizeof(PetBackup) + STONE_COUNT)) saveMoves();
   if (extra) {
@@ -381,7 +392,7 @@ bool Pet::importBase(const uint8_t *data, size_t length) {
   prefs.putBool("init", true);
   fullness=b.fullness;joy=b.joy;energy=b.energy;hygiene=b.hygiene;poops=b.poops;weight=b.weight;geneAtk=b.geneAtk;geneDef=b.geneDef;geneSpe=b.geneSpe;trAtk=b.trAtk;trDef=b.trDef;trSpe=b.trSpe;berryKnown=b.berryKnown;shiny=b.shiny;eggShiny=b.eggShiny;starterPick=b.starterPick;eggTaps=b.eggTaps;careMistakes=b.careMistakes;lastEnd=b.lastEnd;bond=b.bond;collectionFrame=b.collectionFrame;dailyGoalDone=b.dailyGoalDone;expeditionRewardItem=b.expeditionRewardItem;expeditionSite=b.expeditionSite;hoennSealMask=b.hoennSealMask & 7;stepDailyRewardMask=b.stepDailyRewardMask;stepMilestoneMask=b.stepMilestoneMask;pendingStepRewardMask=b.pendingStepRewardMask;shakeCountToday=b.shakeCountToday;walkJoyToday=b.walkJoyToday;walkJoyHour=b.walkJoyHour;walkBondToday=b.walkBondToday;evoDeclinedLv=b.evoDeclinedLv;
   speciesId=b.speciesId;eggTarget=b.eggTarget;ageMinutes=b.ageMinutes;lastSeenEpoch=b.lastSeenEpoch;lastCareDay=b.lastCareDay;lastPetInteractMinute=b.lastPetInteractMinute;dailyGoalDay=b.dailyGoalDay;expeditionEndEpoch=b.expeditionEndEpoch;stepDay=b.stepDay;stepsToday=b.stepsToday;stepsTotal=b.stepsTotal;lastMorningDay=b.lastMorningDay;shakeDay=b.shakeDay;walkDay=b.walkDay;walkHour=b.walkHour;evoDeclinedAge=b.evoDeclinedAge;streak=b.streak;bestStreak=b.bestStreak;medals=b.medals;totalMedals=b.totalMedals;lastMilestone=b.lastMilestone;gameHi=b.gameHi;strHi=b.strHi;catchHi=b.catchHi;memoHi=b.memoHi;cleanHi=b.cleanHi;typeHi=b.typeHi;battleWins=b.battleWins;battleLosses=b.battleLosses;battleStreak=b.battleStreak;bestBattleStreak=b.bestBattleStreak;dexRewardMask=b.dexRewardMask;
-  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;movesDex=0;syncMoves();if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;save();return true;
+  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;battleXp=0;movesDex=0;syncMoves();if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;save();return true;
 }
 
 bool Pet::hasEvolutionPath(int16_t dex) const {
@@ -1465,8 +1476,14 @@ BattleReward Pet::applyBattleWin(int16_t wildDex, bool closeWin) {
   if (battleStreak > bestBattleStreak) bestBattleStreak = battleStreak;
   joy = clamp100((int)joy + 8 + (closeWin ? 4 : 0));
   addBond(closeWin ? 3 : 2);
+  if (level() < 100) {
+    reward.xp = 10 + 10 * reward.amount;  // 20, 30 or 40
+    battleXp += reward.xp;
+  }
   registerCare();
   noteDailyGoal(DAILY_GOAL_BATTLE, 1);
+  checkMedals();
+  syncMoves();  // a new level may bring a new move
   save();
   return reward;
 }
@@ -1730,6 +1747,7 @@ void Pet::save() {
   prefs.putUShort("clhi", cleanHi);
   prefs.putUShort("tyhi", typeHi);
   prefs.putUShort("bwin", battleWins);
+  prefs.putUInt("xp", battleXp);
   prefs.putBytes("stones", stones, sizeof(stones));
   saveMoves();
   prefs.putUShort("bloss", battleLosses);
@@ -1829,6 +1847,7 @@ void Pet::load() {
   cleanHi = prefs.getUShort("clhi", 0);
   typeHi = prefs.getUShort("tyhi", 0);
   battleWins = prefs.getUShort("bwin", 0);
+  battleXp = prefs.getUInt("xp", 0);
   if (prefs.getBytesLength("stones") == sizeof(stones)) prefs.getBytes("stones", stones, sizeof(stones));
   battleLosses = prefs.getUShort("bloss", 0);
   battleStreak = prefs.getUShort("bstk", 0);

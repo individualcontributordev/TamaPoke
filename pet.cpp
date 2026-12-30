@@ -74,7 +74,8 @@ void Pet::newEgg() {
   speciesId = -1;
   prevSpeciesId = -1;
   eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
-  starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
+  // the player picks the starter on a new save and after a release
+  starterPick = (registeredCount() == 0) || (lastEnd == CER_RELEASE);
   // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
   int shinyBase = (lastEnd == CER_FAREWELL ? 24 : 48) - careBonus();
   if (shinyBase < 8) shinyBase = 8;
@@ -700,6 +701,7 @@ void Pet::release() {
 }
 
 void Pet::hatch() {
+  if (starterPick) return;  // the egg waits until a starter is chosen
   speciesId = eggTarget;
   shiny = eggShiny;
   // genes del individuo: 90-110% por stat (cada crianza es unica)

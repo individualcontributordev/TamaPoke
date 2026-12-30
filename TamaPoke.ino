@@ -236,12 +236,7 @@ static const uint8_t CRACK1[][2] = { {15,8},{16,9},{15,10} };
 static const uint8_t CRACK2[][2] = { {11,13},{12,14},{11,15},{20,12},{19,13},{20,14} };
 
 bool wasPressed = false;
-// eleccion de inicial (primera partida): primero region, despues 3 starters.
-static const int16_t STARTER_DEX[3][3] = {
-  { 1, 4, 7 },       // Kanto
-  { 152, 155, 158 }, // Johto
-  { 252, 255, 258 }, // Hoenn
-};
+// starter picker: region first, then a paged grid of that region's starters
 static const StrId STARTER_REGION_LABELS[3] = {
   S_RANK_KANTO, S_RANK_JOHTO, S_RANK_HOENN
 };
@@ -249,6 +244,15 @@ uint8_t starterRegion = 0xFF;  // se elige en cada arranque si el starter sigue 
 #define STARTER_ROW_Y 110
 #define STARTER_ROW_H 70
 #define STARTER_ROW_GAP 8
+#define STARTER_GRID_X 83
+#define STARTER_GRID_Y 82
+#define STARTER_CELL_W 100
+#define STARTER_CELL_H 92
+#define STARTER_PER_PAGE 9
+#define STARTER_NAV_Y 364
+#define STARTER_NAV_H 44
+uint8_t starterPage = 0;
+#define GAL_CELL 74  // thumbnail box, shared with the gallery
 // boton-CTA de evolucion (centrado, mitad de pantalla)
 #define EVO_BTN_W 256
 #define EVO_BTN_H 64
@@ -1008,6 +1012,16 @@ void handleTouch() {
   } else if (pressed) {  // sigue apoyado
     tXl = x;
     tYl = y;
+    // long press on the Pokemon without moving -> "Release?" dialog
+    if (!holdFired && !swallowGesture && millis() - tStart > 3000 &&
+        abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
+        !galleryOpen && !cardOpen && !kbOpen && !clockOpen && !helpOpen &&
+        !gameOpen && !gameMenuOpen && !sackOpen && !battleOpen &&
+        !feedMenuUntil && !choiceKind && !wildPromptUntil && !confirmUntil &&
+        !pet.awaitingStarter() && !pet.isEgg() && !pet.ceremony) {
+      confirmUntil = millis() + 10000;
+      holdFired = true;
+    }
   } else if (wasPressed) {  // levanta el dedo: resolver gesto
     lastInteract = millis();
     int dx = tXl - tX0, dy = tYl - tY0;
@@ -1068,6 +1082,19 @@ void onSwipeV(int dir) {
   }
 }
 
+uint8_t starterPageCount() {
+  return (starterCount(starterRegion) + STARTER_PER_PAGE - 1) / STARTER_PER_PAGE;
+}
+
+void turnStarterPage(int step) {
+  int next = starterPage + step;
+  if (next < 0 || next >= starterPageCount()) return;
+  starterPage = next;
+  starterDirty = true;
+  lockTouchBrief();
+  sfxPlay(SFX_MENU);
+}
+
 // deslizar: dir +1 = hacia la derecha
 void onSwipe(int dir) {
   if (helpOpen) {
@@ -1076,7 +1103,10 @@ void onSwipe(int dir) {
     sfxPlay(SFX_MENU);
     return;
   }
-  if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
+  if (pet.awaitingStarter()) {  // swipe turns the starter pages
+    if (starterRegion != 0xFF) turnStarterPage(dir > 0 ? -1 : 1);
+    return;
+  }
   if (wildPromptUntil && deadlineActive(millis(), wildPromptUntil)) return;
   if (wildPromptUntil) wildPromptUntil = 0;
   if (gameMenuOpen) return;
@@ -1163,6 +1193,7 @@ void onTap(int16_t x, int16_t y) {
         int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
         if (x >= 70 && x <= 396 && y >= ry && y <= ry + STARTER_ROW_H) {
           starterRegion = i;
+          starterPage = 0;
           starterDirty = true;
           lockTouchBrief();
           sfxPlay(SFX_TAP);
@@ -1171,16 +1202,27 @@ void onTap(int16_t x, int16_t y) {
       }
       return;
     }
-    for (int i = 0; i < 3; i++) {
-      int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
-      if (x >= 70 && x <= 396 && y >= ry && y <= ry + STARTER_ROW_H) {
-        pet.chooseStarter(STARTER_DEX[starterRegion][i]);
+    if (y >= STARTER_NAV_Y && y <= STARTER_NAV_Y + STARTER_NAV_H) {
+      if (x >= 96 && x <= 170) turnStarterPage(-1);
+      else if (x >= 296 && x <= 370) turnStarterPage(1);
+      else if (x >= 184 && x <= 282) {  // back to the region list
         starterRegion = 0xFF;
-        markUiDirty();
+        starterDirty = true;
         lockTouchBrief();
         sfxPlay(SFX_TAP);
-        break;
       }
+      return;
+    }
+    if (x < STARTER_GRID_X || y < STARTER_GRID_Y) return;
+    int c = (x - STARTER_GRID_X) / STARTER_CELL_W, r = (y - STARTER_GRID_Y) / STARTER_CELL_H;
+    if (c > 2 || r > 2) return;
+    int16_t d = starterAt(starterRegion, starterPage * STARTER_PER_PAGE + r * 3 + c);
+    if (d > 0) {
+      pet.chooseStarter(d);
+      starterRegion = 0xFF;
+      markUiDirty();
+      lockTouchBrief();
+      sfxPlay(SFX_TAP);
     }
     return;
   }
@@ -1354,6 +1396,8 @@ void onTap(int16_t x, int16_t y) {
   if (confirmUntil) {        // dialogo "soltar?": SI / NO
     if (deadlineActive(millis(), confirmUntil) && x >= 118 && x <= 218 && y >= 252 && y <= 304) {
       pet.release();
+      starterRegion = 0xFF;  // the picker comes back after the goodbye
+      starterDirty = true;
     }
     confirmUntil = 0;
     return;
@@ -1471,17 +1515,25 @@ void renderStarterSelect() {
   if (!starterDirty) { perfRenderSkipCount++; return; }
   starterDirty = false;
   gfx->fillScreen(kBg());
-  kTitle(T(S_CHOOSE_STARTER), K_GOLD, 40);
-  for (int i = 0; i < 3; i++) {
-    int16_t d = STARTER_DEX[starterRegion][i];
-    const DexEntry &de = DEX_TBL[d];
-    int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
-    kPanelRect(70, ry, 326, STARTER_ROW_H, 24);
-    gfx->fillRoundRect(80, ry + 10, 10, STARTER_ROW_H - 20, 5, de.accent);
-    const uint8_t *th = thumbs.get(d);     // miniatura del inicial (si la SD esta lista)
-    if (th) drawThumb(th, 96, ry - 5, 3, false);
-    kText(dexName(d), 188, ry + 24, 3, kInk());
+  kTitle(T(S_CHOOSE_STARTER), K_GOLD, 36);
+  for (int i = 0; i < STARTER_PER_PAGE; i++) {
+    int16_t d = starterAt(starterRegion, starterPage * STARTER_PER_PAGE + i);
+    if (d <= 0) break;
+    int x = STARTER_GRID_X + (i % 3) * STARTER_CELL_W;
+    int y = STARTER_GRID_Y + (i / 3) * STARTER_CELL_H;
+    gfx->fillRoundRect(x + 2, y + 2, STARTER_CELL_W - 4, STARTER_CELL_H - 4, 14, kPanel());
+    gfx->fillRoundRect(x + 30, y + 6, STARTER_CELL_W - 60, 4, 2, DEX_TBL[d].accent);
+    const uint8_t *th = thumbs.get(d);  // thumbnail, if the SD card is ready
+    if (th) drawThumb(th, x + (STARTER_CELL_W - GAL_CELL) / 2, y + 4, 2, false);
+    kTextC(dexName(d), x + STARTER_CELL_W / 2, y + 74, 1, kInk(), STARTER_CELL_W - 8);
   }
+  uint8_t pages = starterPageCount();
+  kBtnChev(96, STARTER_NAV_Y, 74, STARTER_NAV_H, K_GOLD, 0, starterPage > 0);
+  kBtnChev(184, STARTER_NAV_Y, 98, STARTER_NAV_H, K_BLUE, 3, true);  // back to the regions
+  kBtnChev(296, STARTER_NAV_Y, 74, STARTER_NAV_H, K_GOLD, 1, starterPage + 1 < pages);
+  char pg[12];
+  snprintf(pg, sizeof(pg), "%d/%d", starterPage + 1, pages);
+  kTextC(pg, CX, 422, 2, kSub());
   gfx->flush();
 }
 
@@ -4224,7 +4276,6 @@ void keyboardTap(int16_t x, int16_t y) {
 
 #define GAL_X 73
 #define GAL_Y 116
-#define GAL_CELL 74
 
 bool galleryDexVisible(int16_t dex) {
   if (dex < 1 || dex > DEX_COUNT) return false;

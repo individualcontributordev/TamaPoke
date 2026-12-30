@@ -40,6 +40,43 @@ static Pet hatchedPet(int16_t dex) {
   return pet;
 }
 
+static void testReleaseReturnsToStarterPicker() {
+  Pet pet = hatchedPet(4);
+  pet.release();
+  EXPECT_EQ(pet.ceremony, CER_RELEASE);
+  pet.newEgg();  // what update() does when the goodbye ends
+
+  EXPECT_TRUE(pet.awaitingStarter());
+  EXPECT_TRUE(pet.isRegistered(4));
+
+  pet.eggTap();
+  pet.eggTap();
+  pet.eggTap();
+  EXPECT_TRUE(pet.isEgg());  // no random hatch before the choice
+
+  pet.chooseStarter(7);
+  EXPECT_TRUE(!pet.awaitingStarter());
+  pet.eggTap();
+  pet.eggTap();
+  pet.eggTap();
+  EXPECT_EQ(pet.speciesId, 7);
+  EXPECT_EQ(pet.registeredCount(), 2);
+}
+
+static void testStarterListIsEveryUnevolvedSpecies() {
+  bool evolvedFrom[DEX_COUNT + 1] = {};
+  for (const EvolutionRule &rule : EVOLUTION_RULES) evolvedFrom[rule.to] = true;
+  for (int16_t d = 1; d <= DEX_COUNT; d++) EXPECT_EQ(isStarterSpecies(d), !evolvedFrom[d]);
+
+  EXPECT_EQ(starterCount(0), 71);
+  EXPECT_EQ(starterCount(1), 56);
+  EXPECT_EQ(starterCount(2), 75);
+  EXPECT_EQ(starterAt(0, 0), 1);
+  EXPECT_EQ(starterAt(1, 0), 152);
+  EXPECT_EQ(starterAt(2, 0), 252);
+  EXPECT_EQ(starterAt(0, starterCount(0)), 0);
+}
+
 static void testEggHatchesChosenStarter() {
   Pet pet = hatchedPet(4);
 
@@ -1253,6 +1290,8 @@ int main() {
   testRespectCatchIsLimitedAndHasNoCareReward();
   testCareBonusCapsStreakContribution();
   testPetNeverLeaves();
+  testReleaseReturnsToStarterPicker();
+  testStarterListIsEveryUnevolvedSpecies();
   testNeedsDecaySlowly();
   testBattleRewardsAndProgression();
   testExpeditionStartAndClaim();

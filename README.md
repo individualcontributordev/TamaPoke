@@ -11,8 +11,10 @@ A relaxed fork of [ShadowEnemyx/TamaPoke](https://github.com/ShadowEnemyx/TamaPo
 (a Pokémon-inspired virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-1.75**)
 made for small trainers.
 
-- **Your Pokémon never leaves.** Farewell, runaway and release are disabled
-  (the long-press release dialog is gone).
+- **Your Pokémon never leaves on its own.** Farewell and runaway are disabled.
+- **Release to start again.** Hold your Pokémon for 3 seconds and tap YES. After
+  the goodbye you pick a new region and starter. The Pokédex, Box, items and
+  steps are kept; the new Pokémon starts fresh.
 - **Care breaks of 5–6 hours are fine.** FOOD, JOY, ENE and HYG decay once per
   12 game minutes, about 6 h from full to hungry instead of ~1.5 h. Poop is
   rarer, so hygiene falls slower too. Tune it with `CARE_SLOW` in `pet.h`.
@@ -70,7 +72,8 @@ compiles the firmware, validates it and publishes it with the sprite packs.
 ## Highlights
 
 - 386 Pokémon from Kanto, Johto and Hoenn, including Shiny variants
-- region and starter selection on a new Gen‑3 save
+- region and starter selection on a new save and after a release: every first
+  stage and single-stage Pokémon (legendaries included), 9 per page
 - six UI languages: English, German, Spanish, French, Italian and Portuguese
 - evolution with branching, day/night, bond and stat conditions
 - evolution care gate: strictly three of four needs above 40
@@ -106,8 +109,8 @@ the cadence filter confirms real rhythmic steps. Single bumps are rejected.
 
 Four needs decay slowly over time: **FOOD, JOY, ENE and HYG**. Evolution requires
 the species' level and at least three of those four values strictly above 40.
-Evolution is always shown as a decision. The Pokémon never leaves, even if it is
-neglected for days. Serial debug commands `BYE`, `RUN` and `ABANDON` still exist.
+Evolution is always shown as a decision. The Pokémon never leaves on its own,
+even if it is neglected for days. Serial debug commands `BYE`, `RUN` and `ABANDON` still exist.
 
 ## Hardware
 
@@ -121,6 +124,9 @@ The `-B` model's supplied protective case does not fit the linked Pokéball case
 the separate `1.75C` is a different board.
 
 ## Developer builds
+
+Test, emulate, build and flash with `python tools/dev.py`; see
+[docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 Release `1.37.0-gentle` includes the Hoenn expedition sites and the optional
 250/500/1,000-step tour goals. The local debug build is

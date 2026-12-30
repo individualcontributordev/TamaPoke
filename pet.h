@@ -112,6 +112,31 @@ struct BattleReward {
   uint8_t amount = 0;
 };
 
+// Starters: every species that is not an evolution of another one, so first
+// stages and single-stage species (legendaries included).
+inline bool isStarterSpecies(int16_t dex) {
+  return dex >= 1 && dex <= DEX_COUNT && DEX_TBL[dex].rarity != R_EVO;
+}
+
+// region: 0 Kanto, 1 Johto, 2 Hoenn
+inline int16_t starterRegionFirst(uint8_t region) { return region == 0 ? 1 : region == 1 ? 152 : 252; }
+inline int16_t starterRegionLast(uint8_t region) { return region == 0 ? 151 : region == 1 ? 251 : DEX_COUNT; }
+
+// n-th starter of a region (from 0), or 0 past the end
+inline int16_t starterAt(uint8_t region, uint16_t n) {
+  for (int16_t d = starterRegionFirst(region); d <= starterRegionLast(region); d++) {
+    if (isStarterSpecies(d) && n-- == 0) return d;
+  }
+  return 0;
+}
+
+inline uint16_t starterCount(uint8_t region) {
+  uint16_t count = 0;
+  for (int16_t d = starterRegionFirst(region); d <= starterRegionLast(region); d++)
+    if (isStarterSpecies(d)) count++;
+  return count;
+}
+
 class Pet {
 public:
   // Estadisticas 0..100
@@ -281,7 +306,7 @@ public:
   void declineFarewell() { farDeclinedAge = ageMinutes + 1440; } // re-ofrece dentro de 1 dia
   // primera partida: el jugador elige inicial (Bulbasaur/Charmander/Squirtle)
   bool awaitingStarter() const { return starterPick; }
-  void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; save(); }
+  void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; ageMinutes = 0; eggTaps = 0; save(); }
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)
   void dbgRunawayReady() { fullness = joy = energy = hygiene = 0; neglectTicks = RUNAWAY_TICKS; }  // test
   uint8_t level() const {

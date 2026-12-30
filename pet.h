@@ -118,9 +118,11 @@ inline bool isStarterSpecies(int16_t dex) {
   return dex >= 1 && dex <= DEX_COUNT && DEX_TBL[dex].rarity != R_EVO;
 }
 
-// region: 0 Kanto, 1 Johto, 2 Hoenn
-inline int16_t starterRegionFirst(uint8_t region) { return region == 0 ? 1 : region == 1 ? 152 : 252; }
-inline int16_t starterRegionLast(uint8_t region) { return region == 0 ? 151 : region == 1 ? 251 : DEX_COUNT; }
+// region: 0 Kanto, 1 Johto, 2 Hoenn, 3 Cori
+constexpr int16_t CORI_DEX = 387;    // first of this fork's own creatures
+constexpr uint8_t CORI_REGION = 3;   // their own row on the region screen
+inline int16_t starterRegionFirst(uint8_t region) { return region == 0 ? 1 : region == 1 ? 152 : region == 2 ? 252 : CORI_DEX; }
+inline int16_t starterRegionLast(uint8_t region) { return region == 0 ? 151 : region == 1 ? 251 : region == 2 ? CORI_DEX - 1 : DEX_COUNT; }
 
 // n-th starter of a region (from 0), or 0 past the end
 inline int16_t starterAt(uint8_t region, uint16_t n) {

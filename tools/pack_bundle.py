@@ -48,15 +48,15 @@ def main():
         files.append(os.path.join(MONS, 'thumbs.bin'))
         out_path = output or GEN2_OUT
     elif gen3_only:
-        files = [os.path.join(MONS, f'p{n:03d}.bin') for n in range(252, 387)]
-        files += [os.path.join(MONS, f'ps{n:03d}.bin') for n in range(252, 387)]
+        files = [os.path.join(MONS, f'p{n:03d}.bin') for n in range(252, 391)]
+        files += [os.path.join(MONS, f'ps{n:03d}.bin') for n in range(252, 391)]
         # thumbs.bin is a complete index and must accompany a partial sprite
         # update so the gallery can address all 386 entries.
         files.append(os.path.join(MONS, 'thumbs.bin'))
         out_path = output or GEN3_OUT
     elif gen3_full:
-        files = [os.path.join(MONS, f'p{n:03d}.bin') for n in range(1, 387)]
-        files += [os.path.join(MONS, f'ps{n:03d}.bin') for n in range(1, 387)]
+        files = [os.path.join(MONS, f'p{n:03d}.bin') for n in range(1, 391)]
+        files += [os.path.join(MONS, f'ps{n:03d}.bin') for n in range(1, 391)]
         files.append(os.path.join(MONS, 'thumbs.bin'))
         out_path = output or GEN3_FULL_OUT
     else:

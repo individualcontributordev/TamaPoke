@@ -64,6 +64,7 @@ int main() {
     else if (cmd == "lift") lift();
     else if (cmd == "swipe") { in >> x >> y >> x2 >> y2; press(x, y); run(60); g_touchX = x2; g_touchY = y2; run(100); lift(); }
     else if (cmd == "wait") { in >> x; run(x); }
+    else if (cmd == "bond") { in >> x; pet.bond = x; }
     else if (cmd == "serial") { std::getline(in, a); g_line = a.substr(1); run(200); }
     else if (cmd == "shot") { in >> a; shot(a); }
     else if (cmd == "expect") {

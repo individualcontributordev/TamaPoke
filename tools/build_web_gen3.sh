@@ -17,8 +17,8 @@ if [[ $# -ne 0 ]]; then
   echo "Usage: bash tools/build_web_gen3.sh [--check]" >&2
   exit 2
 fi
-if ! grep -Eq '^#define DEX_COUNT 386$' dex.h; then
-  echo "Refusing Gen-3 release build: dex.h must contain exactly 386 species." >&2
+if ! grep -Eq '^#define DEX_COUNT 390$' dex.h; then
+  echo "Refusing Gen-3 release build: dex.h must contain exactly 390 species." >&2
   exit 1
 fi
 if ! grep -q '#define FW_VERSION "1.37.0-gentle"' TamaPoke.ino; then
@@ -46,13 +46,13 @@ python3 tools/pack_bundle.py --gen3 --output "$STAGE/sprites-gen3-update.pak"
 python3 tools/validate_web_build.py \
   --dex-header dex.h --app "$STAGE/firmware/tamapoke-$VERSION-app.bin" \
   --pak web/sprites.pak --manifest web/manifest-gen3.json \
-  --expected-version "$VERSION" --expected-dex 386 --expected-files 503 --expected-thumbs 251
+  --expected-version "$VERSION" --expected-dex 390 --expected-files 511 --expected-thumbs 251
 python3 tools/validate_web_build.py \
   --dex-header dex.h --app "$STAGE/firmware/tamapoke-$VERSION-app.bin" \
   --pak web/sprites.pak --manifest web/manifest.json \
-  --expected-version "$VERSION" --expected-dex 386 --expected-files 503 --expected-thumbs 251
+  --expected-version "$VERSION" --expected-dex 390 --expected-files 511 --expected-thumbs 251
 python3 tools/validate_web_build.py \
-  --pak "$STAGE/sprites-gen3-update.pak" --expected-files 271 --expected-thumbs 386
+  --pak "$STAGE/sprites-gen3-update.pak" --expected-files 279 --expected-thumbs 390
 
 # Debug-only commands must remain behind TAMAPOKE_LOCAL_TEST and must not be
 # compiled into the public release candidate.

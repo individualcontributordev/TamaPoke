@@ -212,3 +212,10 @@ endorsed by Nintendo, Game Freak or The Pokémon Company.
 - Source code: [MIT](LICENSE)
 
 See [CREDITS.md](CREDITS.md) for complete attribution.
+
+## Cori and Coralyn
+
+This fork adds its own creatures: **Cori** (#387, Normal), picked with the CORI
+button on the region screen, evolves at level 10 with 50 bond into the Water,
+Fire or Grass **Coralyn** (#388-390), your choice. Their art is drawn by the
+scripts in `tools/custom_mons/`; `pack.py` writes the sprite files.

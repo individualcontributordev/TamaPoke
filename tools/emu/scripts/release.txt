@@ -32,7 +32,7 @@ shot 05_goodbye
 wait 12000
 expect starter=1 egg=1 dex=1 region=255
 shot 06_region_again
-tap 233 370          # RAISED button under the regions
+tap 148 370          # RAISED button under the regions
 shot 06b_raised_list
 tap 233 104          # first record
 shot 06c_raised_detail

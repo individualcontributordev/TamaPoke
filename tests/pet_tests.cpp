@@ -117,6 +117,24 @@ static void testReleasedPetsStayReadable() {
   EXPECT_EQ(restored.pastCount(), PAST_MAX);
 }
 
+static void testCoriEvolvesIntoAChosenCoralyn() {
+  EXPECT_EQ(starterCount(CORI_REGION), 1);
+  EXPECT_EQ(starterAt(CORI_REGION, 0), CORI_DEX);
+  EXPECT_EQ(starterAt(2, starterCount(2)), 0);  // Hoenn stops before Cori
+  for (int16_t form = CORI_DEX + 1; form <= DEX_COUNT; form++) {
+    Pet pet = hatchedPet(CORI_DEX);
+    pet.bond = 49;
+    pet.ageMinutes = 20 * MINUTES_PER_LEVEL;
+    EXPECT_EQ(pet.evolutionOptionCount(), 0);
+    pet.bond = 50;
+    EXPECT_EQ(pet.evolutionOptionCount(), 3);
+    EXPECT_TRUE(pet.canEvolveTo(form));
+    pet.evolveTo(form);
+    EXPECT_EQ(pet.speciesId, form);
+    EXPECT_TRUE(pet.isRegistered(form));
+  }
+}
+
 static void testEggHatchesChosenStarter() {
   Pet pet = hatchedPet(4);
 
@@ -1115,7 +1133,7 @@ static void testGen2StarterFamiliesAndDexCompletion() {
   for (int16_t dex = 1; dex <= DEX_COUNT; dex++) pet.registerCaught(dex);
   EXPECT_EQ(pet.knownDexCount(), DEX_COUNT);
   EXPECT_EQ(pet.collectionRank(), 10);
-  EXPECT_EQ(pet.nextDexGoal(), DEX_COUNT);
+  EXPECT_EQ(pet.nextDexGoal(), 386);  // the goals stay the official dex
   EXPECT_EQ(pet.unlockedCollectionFrameCount(), 11);
   EXPECT_TRUE(pet.setCollectionFrame(10));
 }
@@ -1333,6 +1351,7 @@ int main() {
   testReleaseReturnsToStarterPicker();
   testStarterListIsEveryUnevolvedSpecies();
   testReleasedPetsStayReadable();
+  testCoriEvolvesIntoAChosenCoralyn();
   testNeedsDecaySlowly();
   testBattleRewardsAndProgression();
   testExpeditionStartAndClaim();

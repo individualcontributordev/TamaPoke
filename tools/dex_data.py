@@ -293,6 +293,7 @@ BATTLE_TYPES = {
     384: ('dragon', 'flying'),
     385: ('steel', 'psychic'),
     386: ('psychic', None),
+    387: ('normal', None), 388: ('water', None), 389: ('fire', None), 390: ('grass', None),
 }
 
 # Nombres localizados para la UI en el orden de Lang: ES, EN, FR, DE, IT, PT.
@@ -685,6 +686,10 @@ LOCALIZED_NAMES = {
     384: ('RAYQUAZA', 'RAYQUAZA', 'RAYQUAZA', 'RAYQUAZA', 'RAYQUAZA', 'RAYQUAZA'),
     385: ('JIRACHI', 'JIRACHI', 'JIRACHI', 'JIRACHI', 'JIRACHI', 'JIRACHI'),
     386: ('DEOXYS', 'DEOXYS', 'DEOXYS', 'DEOXYS', 'DEOXYS', 'DEOXYS'),
+    387: ('CORI',)*6,
+    388: ('CORALYN',)*6,
+    389: ('CORALYN',)*6,
+    390: ('CORALYN',)*6,
 }
 
 # num, slug, display, tipo, evolucionaA, nivel
@@ -1075,6 +1080,11 @@ DEX = [
     (384, 'rayquaza', 'RAYQUAZA', 'dragon', 0, 0),
     (385, 'jirachi', 'JIRACHI', 'acero', 0, 0),
     (386, 'deoxys', 'DEOXYS', 'psiquico', 0, 0),
+    # this fork's own creatures (art in tools/custom_mons)
+    (387, 'cori', 'CORI', 'normal', 388, 10),
+    (388, 'coralyn', 'CORALYN', 'agua', 0, 0),
+    (389, 'coralyn-fire', 'CORALYN', 'fuego', 0, 0),
+    (390, 'coralyn-grass', 'CORALYN', 'planta', 0, 0),
 ]
 
 # el primer huevo de la partida siempre es un inicial clasico
@@ -1106,6 +1116,7 @@ EVOLUTION_RULE_OVERRIDES = {
     300: [(301, 30, 'LEVEL')],
     349: [(350, 30, 'BOND')],
     366: [(367, 40, 'LEVEL')],
+    387: [(388, 10, 'BOND'), (389, 10, 'BOND'), (390, 10, 'BOND')],  # Cori, player picks
 }
 
 # Additional Gen-2 branches and item/trade replacements. The project has no

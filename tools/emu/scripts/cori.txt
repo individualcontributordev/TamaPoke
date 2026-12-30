@@ -1,0 +1,31 @@
+# Cori from the region screen -> hatch -> pick the Fire Coralyn
+expect starter=1 egg=1 region=255
+tap 233 370          # CORI button under the regions
+expect region=3 page=0
+shot 20_cori_picker
+tap 133 128          # the only starter: Cori
+expect starter=0
+tap 233 233
+tap 233 233
+tap 233 233
+wait 8000
+expect species=387 egg=0
+tap 233 128
+wait 3000
+shot 21_cori_home
+serial LVL 10
+bond 60
+wait 2000
+shot 22_cori_ready
+tap 233 204          # evolve button
+wait 1000
+tap 233 232          # yes
+wait 500
+shot 23_coralyn_choice
+tap 233 195          # second option: Fire
+wait 12000
+expect species=389
+shot 24_fire_home
+swipe 233 330 233 130    # open the cards
+wait 500
+shot 25_fire_card

@@ -88,7 +88,13 @@ bool cardOpen = false;        // ficha del bicho (deslizar vertical)
 bool kbOpen = false;          // teclado para renombrar al bicho
 char nameBuf[12] = "";
 uint8_t nameLen = 0;
-#define CARD_COUNT 9
+#define CARD_COUNT 10
+#define CARD_RAISED 9  // released Pokemon; the only page reachable without a hatched one
+#define RELEASE_HOLD_MS 30000UL
+#define RAISED_PER_PAGE 5
+uint32_t releaseHeldMs = 0;  // how long the current release hold has lasted
+int8_t raisedSel = -1;       // record shown in detail, -1 = list
+uint8_t raisedPage = 0;
 uint8_t cardPage = 0;         // 0 perfil ... 7 expedicion, 8 pasos/trail
 uint8_t boxPage = 0;
 uint8_t boxSort = 0;          // 0 dex, 1 tipo, 2 criados primero
@@ -319,7 +325,7 @@ const char *screenName() {
 }
 
 bool staticScreenClean() {
-  if (pet.awaitingStarter()) return !starterDirty;
+  if (pet.awaitingStarter() && !cardOpen) return !starterDirty;
   if (galleryOpen && !galleryDetail) return !galleryDirty;
   if (battleOpen && battleResolved) return !battleDirty;
   if (kbOpen) return !keyboardDirty;
@@ -1012,17 +1018,24 @@ void handleTouch() {
   } else if (pressed) {  // sigue apoyado
     tXl = x;
     tYl = y;
-    // long press on the Pokemon without moving -> "Release?" dialog
-    if (!holdFired && !swallowGesture && millis() - tStart > 3000 &&
+    // holding the Pokemon still for 30 s -> "Release?" dialog
+    releaseHeldMs = 0;
+    if (!holdFired && !swallowGesture &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
         !galleryOpen && !cardOpen && !kbOpen && !clockOpen && !helpOpen &&
         !gameOpen && !gameMenuOpen && !sackOpen && !battleOpen &&
         !feedMenuUntil && !choiceKind && !wildPromptUntil && !confirmUntil &&
         !pet.awaitingStarter() && !pet.isEgg() && !pet.ceremony) {
-      confirmUntil = millis() + 10000;
-      holdFired = true;
+      releaseHeldMs = millis() - tStart;
+      lastInteract = millis();  // keep the screen lit for the progress bar
+      if (releaseHeldMs >= RELEASE_HOLD_MS) {
+        confirmUntil = millis() + 10000;
+        holdFired = true;
+        releaseHeldMs = 0;
+      }
     }
-  } else if (wasPressed) {  // levanta el dedo: resolver gesto
+  } else if (wasPressed) {
+    releaseHeldMs = 0;  // levanta el dedo: resolver gesto
     lastInteract = millis();
     int dx = tXl - tX0, dy = tYl - tY0;
     uint32_t dt = millis() - tStart;
@@ -1061,7 +1074,7 @@ void drawStepsHud();
 
 void onSwipeV(int dir) {
   if (helpOpen) { helpOpen = false; clockOpen = true; clockDirty = true; lockTouchBrief(); sfxPlay(SFX_TAP); return; }
-  if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
+  if (pet.awaitingStarter() && !cardOpen) return;  // bloqueado durante la eleccion de inicial
   if (wildPromptUntil && deadlineActive(millis(), wildPromptUntil)) return;
   if (wildPromptUntil) wildPromptUntil = 0;
   if (gameMenuOpen) return;
@@ -1073,9 +1086,13 @@ void onSwipeV(int dir) {
   }
   if (dir > 0) {                    // deslizar abajo: ajustar hora
     if (!confirmUntil && !feedMenuUntil) openClock();
+  } else if (pet.isEgg() && pet.pastCount()) {
+    openRaised();                   // an egg only has the released list to show
   } else if (!pet.isEgg() && !confirmUntil && !feedMenuUntil) {
     cardOpen = true;                // deslizar arriba: ficha
     cardPage = 0;
+    raisedSel = -1;
+    raisedPage = 0;
     cardDirty = true;
     lockTouchBrief();
     sfxPlay(SFX_MENU);
@@ -1103,7 +1120,7 @@ void onSwipe(int dir) {
     sfxPlay(SFX_MENU);
     return;
   }
-  if (pet.awaitingStarter()) {  // swipe turns the starter pages
+  if (pet.awaitingStarter() && !cardOpen) {  // swipe turns the starter pages
     if (starterRegion != 0xFF) turnStarterPage(dir > 0 ? -1 : 1);
     return;
   }
@@ -1112,6 +1129,8 @@ void onSwipe(int dir) {
   if (gameMenuOpen) return;
   if (gameOpen || kbOpen || clockOpen || battleOpen) return;
   if (cardOpen) {  // dentro de la ficha: cambiar paginas
+    if (pet.isEgg()) return;
+    raisedSel = -1;
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     uint8_t old = cardPage;
     cardPage = p < 0 ? 0 : (p >= CARD_COUNT ? CARD_COUNT - 1 : p);
@@ -1187,8 +1206,12 @@ void startGameMenuChoice(uint8_t idx) {
 
 void onTap(int16_t x, int16_t y) {
   // Serial.printf("TOUCH %d %d\n", x, y);  // diagnostico (silenciado: satura el log)
-  if (pet.awaitingStarter()) {  // primera partida: region y despues inicial
+  if (pet.awaitingStarter() && !cardOpen) {  // primera partida: region y despues inicial
     if (starterRegion == 0xFF) {
+      if (pet.pastCount() && x >= 133 && x <= 333 && y >= 348 && y <= 396) {
+        openRaised();
+        return;
+      }
       for (uint8_t i = 0; i < 3; i++) {
         int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
         if (x >= 70 && x <= 396 && y >= ry && y <= ry + STARTER_ROW_H) {
@@ -1303,6 +1326,8 @@ void onTap(int16_t x, int16_t y) {
       markUiDirty();
       lockTouchBrief();
       startSack();
+    } else if (cardPage == CARD_RAISED) {
+      raisedTap(x, y);
     } else if (cardPage == 7) {
       expeditionCardTap(x, y);
     } else if (y >= 400) {
@@ -1508,6 +1533,7 @@ void renderStarterRegionSelect() {
     kTextC(T(STARTER_REGION_LABELS[i]), CX + 6, ry + 24, 3, kInk(), 270);
     kChev(378 - 14, ry + STARTER_ROW_H / 2, 1, 8, cols[i]);
   }
+  if (pet.pastCount()) kBtn(133, 348, 200, 44, K_GOLD, T(S_RAISED_MARK), 2);
   gfx->flush();
 }
 
@@ -1540,7 +1566,7 @@ void renderStarterSelect() {
 void render() {
   if (staticScreenClean()) { perfRenderSkipCount++; return; }
   gNight = isVisualNight(sceneHour(), pet.sleeping);  // other screens read the theme from this
-  if (pet.awaitingStarter()) {  // primera partida: region y starter (prioridad total)
+  if (pet.awaitingStarter() && !cardOpen) {  // primera partida: region y starter
     if (starterRegion == 0xFF) renderStarterRegionSelect();
     else renderStarterSelect();
     return;
@@ -1661,6 +1687,15 @@ void render() {
     } else {
       drawFeedMenu();
     }
+  }
+
+  // progress of the release hold
+  if (releaseHeldMs > 2000) {
+    kPanelRect(94, 316, 278, 56, 18);
+    char q[28];
+    snprintf(q, sizeof(q), T(S_RELEASE_FMT), dexName(pet.speciesId));
+    kTextC(q, CX, 324, 2, kInk(), 250);
+    kBar(118, 348, 230, 12, releaseHeldMs / 100, RELEASE_HOLD_MS / 100, UI_BAR_BAD);
   }
 
   // dialogo "soltar?" (pulsacion larga sobre el bicho)
@@ -3059,6 +3094,7 @@ void drawCardStat(int y, const char *label, uint16_t val, uint16_t maxBar, uint1
 
 uint16_t cardAccent(uint8_t page) {
   switch (page) {
+    case CARD_RAISED: return K_GOLD;
     case 0: return DEX_TBL[pet.speciesId].accent;
     case 1: return K_VIOLET;
     case 2: return K_GOLD;
@@ -4191,6 +4227,80 @@ void expeditionCardTap(int16_t x, int16_t y) {
   }
 }
 
+void openRaised() {
+  cardOpen = true;
+  cardPage = CARD_RAISED;
+  raisedSel = -1;
+  raisedPage = 0;
+  cardDirty = true;
+  lockTouchBrief();
+  sfxPlay(SFX_MENU);
+}
+
+void raisedTap(int16_t x, int16_t y) {
+  if (y >= 400) {  // same exit as the other pages
+    cardOpen = false;
+    markUiDirty();
+  } else if (raisedSel >= 0) {
+    raisedSel = -1;
+  } else if (y >= 320 && y <= 368) {
+    uint8_t pages = (pet.pastCount() + RAISED_PER_PAGE - 1) / RAISED_PER_PAGE;
+    if (x < CX && raisedPage > 0) raisedPage--;
+    else if (x >= CX && raisedPage + 1 < pages) raisedPage++;
+  } else if (y >= 84 && y < 84 + RAISED_PER_PAGE * 46) {
+    int n = raisedPage * RAISED_PER_PAGE + (y - 84) / 46;
+    if (n < pet.pastCount()) raisedSel = n;
+  }
+  cardDirty = true;
+  lockTouchBrief();
+  sfxPlay(SFX_TAP);
+}
+
+void renderCardRaised() {
+  char line[40];
+  kTitle(T(S_RAISED_MARK), K_GOLD, 36);
+  if (raisedSel >= 0 && raisedSel < pet.pastCount()) {
+    const PastPet &p = pet.pastAt(raisedSel);
+    snprintf(line, sizeof(line), "%s%s", p.shiny ? "*" : "", p.nick[0] ? p.nick : dexName(p.speciesId));
+    kTextC(line, CX, 76, 3, kInk(), 300);
+    snprintf(line, sizeof(line), "%s  Lv.%u", dexName(p.speciesId), p.level);
+    kTextC(line, CX, 104, 2, kSub(), 320);
+    const uint8_t *th = thumbs.get(p.speciesId);
+    if (th) drawThumb(th, CX - GAL_CELL / 2, 118, 2, false);
+    snprintf(line, sizeof(line), "%s %u", T(S_VIN), p.bond);
+    kTextC(line, CX, 196, 2, kInk(), 320);
+    snprintf(line, sizeof(line), T(S_AGE_DAYS_FMT), (unsigned long)(p.ageMinutes / 1440));
+    kTextC(line, CX, 220, 2, kInk(), 320);
+    snprintf(line, sizeof(line), "ATK %u  DEF %u  SPD %u", p.atk, p.def, p.spe);
+    kTextC(line, CX, 248, 2, kInk(), 360);
+    snprintf(line, sizeof(line), "GENES %u/%u/%u", p.geneAtk, p.geneDef, p.geneSpe);
+    kTextC(line, CX, 272, 2, kSub(), 360);
+    snprintf(line, sizeof(line), "TRAINING %u/%u/%u", p.trAtk, p.trDef, p.trSpe);
+    kTextC(line, CX, 296, 2, kSub(), 360);
+    snprintf(line, sizeof(line), "MEDALS %u  WEIGHT %u", (unsigned)__builtin_popcount(p.medals), p.weight);
+    kTextC(line, CX, 320, 2, kSub(), 340);
+    snprintf(line, sizeof(line), "CARE MISTAKES %u", p.careMistakes);
+    kTextC(line, CX, 344, 2, kSub(), 320);
+    return;
+  }
+  if (!pet.pastCount()) kTextC("-", CX, 200, 3, kSub());
+  for (int i = 0; i < RAISED_PER_PAGE; i++) {
+    int n = raisedPage * RAISED_PER_PAGE + i;
+    if (n >= pet.pastCount()) break;
+    const PastPet &p = pet.pastAt(n);
+    int y = 84 + i * 46;
+    kPanelRect(72, y, 322, 40, 14);
+    kText(p.nick[0] ? p.nick : dexName(p.speciesId), 90, y + 13, 2, kInk());
+    snprintf(line, sizeof(line), "Lv.%u", p.level);
+    kTextR(line, 376, y + 13, 2, kSub());
+  }
+  uint8_t pages = (pet.pastCount() + RAISED_PER_PAGE - 1) / RAISED_PER_PAGE;
+  if (pages > 1) {
+    kBtnChev(120, 324, 80, 36, K_GOLD, 0, raisedPage > 0);
+    kBtnChev(266, 324, 80, 36, K_GOLD, 1, raisedPage + 1 < pages);
+  }
+}
+
 void renderCard() {
   cardDirty = false;
   gfx->fillScreen(kBg());
@@ -4202,7 +4312,8 @@ void renderCard() {
   else if (cardPage == 5) renderCardMedals();
   else if (cardPage == 6) renderCardProgress();
   else if (cardPage == 7) renderCardExpedition();
-  else renderCardSteps();
+  else if (cardPage == 8) renderCardSteps();
+  else renderCardRaised();
   kCardFoot(cardPage, CARD_COUNT, cardAccent(cardPage));
   gfx->flush();
 }

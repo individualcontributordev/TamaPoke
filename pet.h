@@ -137,6 +137,17 @@ inline uint16_t starterCount(uint8_t region) {
   return count;
 }
 
+// What is kept about each released Pokemon, so it can be read later.
+struct __attribute__((packed)) PastPet {
+  int16_t speciesId;
+  uint8_t shiny, level, bond, careMistakes, weight;
+  uint8_t geneAtk, geneDef, geneSpe, trAtk, trDef, trSpe;
+  uint16_t medals, atk, def, spe;
+  uint32_t ageMinutes;
+  char nick[12];
+};
+constexpr uint8_t PAST_MAX = 40;  // the oldest record makes room after this
+
 class Pet {
 public:
   // Estadisticas 0..100
@@ -306,6 +317,8 @@ public:
   void declineFarewell() { farDeclinedAge = ageMinutes + 1440; } // re-ofrece dentro de 1 dia
   // primera partida: el jugador elige inicial (Bulbasaur/Charmander/Squirtle)
   bool awaitingStarter() const { return starterPick; }
+  uint8_t pastCount() const { return pastN; }
+  const PastPet &pastAt(uint8_t i) const { return past[pastN - 1 - i]; }  // newest first
   void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; ageMinutes = 0; eggTaps = 0; save(); }
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)
   void dbgRunawayReady() { fullness = joy = energy = hygiene = 0; neglectTicks = RUNAWAY_TICKS; }  // test
@@ -370,9 +383,10 @@ public:
   bool savePending() const { return pendingSave; }
   void flushSave();
   // Versioned game-state backup for the browser USB tool; never includes SD data.
-  static constexpr size_t BACKUP_MAX_BYTES = 512;
+  static constexpr size_t BACKUP_MAX_BYTES = 2048;
   size_t exportBackup(uint8_t *out, size_t capacity) const;
   bool importBackup(const uint8_t *data, size_t length);
+  bool importBase(const uint8_t *data, size_t length);  // version 1 and 2 images
 
 private:
   Preferences prefs;
@@ -389,6 +403,9 @@ private:
   uint8_t evoDeclinedLv = 0;    // "mantener forma": no ofrecer hasta el siguiente nivel
   uint32_t evoDeclinedAge = 0;  // at Lv.100: offer again from this age
   uint32_t farDeclinedAge = 0;  // "quedaros juntos": no ofrecer despedida hasta esta edad
+  PastPet past[PAST_MAX] = {};  // oldest first
+  uint8_t pastN = 0;
+  void recordPast();
   bool starterPick = false;     // primera partida: esperando que el jugador elija inicial
   uint8_t neglectTicks = 0;
   uint16_t goodTicks = 0;  // racha bien cuidado: forja la DEF

@@ -165,11 +165,32 @@ def esptool(port, *args):
     run([exe, "--chip", "esp32s3", *(["--port", port] if port else []), *args])
 
 
+def read_flash(port, part, chunk=0x40000):
+    """Read in pieces: one long read over USB-JTAG can stop partway on Windows.
+    A piece that fails in the fast (stub) mode is retried, then read without it."""
+    data = b""
+    for offset in range(0, FLASH_SIZE, chunk):
+        for attempt, extra in enumerate(([], [], ["--no-stub"])):
+            try:
+                esptool(port, *extra, "read-flash", hex(offset), hex(chunk), part)
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 2:
+                    sys.exit(f"Could not read flash at {offset:#x}, nothing was written")
+        piece = part.read_bytes()
+        if len(piece) != chunk:
+            sys.exit(f"Short read at {offset:#x}, nothing was written")
+        data += piece
+        print(f"backup: {len(data) * 100 // FLASH_SIZE}%", flush=True)
+    part.unlink()
+    return data
+
+
 def backup(port):
     BACKUPS.mkdir(parents=True, exist_ok=True)
     path = BACKUPS / f"flash-{datetime.datetime.now():%Y%m%d-%H%M%S}.bin"
-    esptool(port, "read-flash", "0", hex(FLASH_SIZE), path)
-    data = path.read_bytes() if path.exists() else b""
+    data = read_flash(port, path.with_suffix(".part"))
+    path.write_bytes(data)
     if len(data) != FLASH_SIZE or data.count(0xFF) == FLASH_SIZE:
         sys.exit(f"Backup is incomplete or blank, nothing was written: {path}")
     print(f"Backup verified: {path}")

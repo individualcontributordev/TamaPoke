@@ -60,6 +60,8 @@ int main() {
     std::istringstream in(line); std::string cmd, a; int x, y, x2, y2; in >> cmd;
     if (cmd == "tap") { in >> x >> y; press(x, y); run(100); lift(); }
     else if (cmd == "hold") { in >> x >> y >> x2; press(x, y); run(x2); lift(); }
+    else if (cmd == "press") { in >> x >> y; press(x, y); }
+    else if (cmd == "lift") lift();
     else if (cmd == "swipe") { in >> x >> y >> x2 >> y2; press(x, y); run(60); g_touchX = x2; g_touchY = y2; run(100); lift(); }
     else if (cmd == "wait") { in >> x; run(x); }
     else if (cmd == "serial") { std::getline(in, a); g_line = a.substr(1); run(200); }

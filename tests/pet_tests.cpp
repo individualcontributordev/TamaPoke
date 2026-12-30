@@ -77,6 +77,46 @@ static void testStarterListIsEveryUnevolvedSpecies() {
   EXPECT_EQ(starterAt(0, starterCount(0)), 0);
 }
 
+static void testReleasedPetsStayReadable() {
+  Pet pet = hatchedPet(4);
+  pet.rename("FREYA");
+  pet.ageMinutes = 20 * MINUTES_PER_LEVEL;
+  pet.bond = 77;
+  uint8_t level = pet.level();
+  uint16_t atk = pet.atkStat();
+  pet.release();
+  pet.newEgg();
+
+  EXPECT_EQ(pet.pastCount(), 1);
+  EXPECT_EQ(pet.pastAt(0).speciesId, 4);
+  EXPECT_EQ(pet.pastAt(0).level, level);
+  EXPECT_EQ(pet.pastAt(0).bond, 77);
+  EXPECT_EQ(pet.pastAt(0).atk, atk);
+  EXPECT_TRUE(strcmp(pet.pastAt(0).nick, "FREYA") == 0);
+
+  uint8_t blob[Pet::BACKUP_MAX_BYTES] = {};
+  size_t size = pet.exportBackup(blob, sizeof(blob));
+  Pet restored;
+  EXPECT_TRUE(!restored.importBackup(blob, size - 1));
+  EXPECT_TRUE(restored.importBackup(blob, size));
+  EXPECT_EQ(restored.pastCount(), 1);
+  EXPECT_EQ(restored.pastAt(0).level, level);
+  blob[size - 3] ^= 1;
+  EXPECT_TRUE(!restored.importBackup(blob, size));
+
+  for (int i = 0; i < PAST_MAX + 2; i++) {
+    pet.chooseStarter(7);
+    pet.eggTap(); pet.eggTap(); pet.eggTap();
+    pet.release();
+    pet.newEgg();
+  }
+  EXPECT_EQ(pet.pastCount(), PAST_MAX);
+  EXPECT_EQ(pet.pastAt(0).speciesId, 7);
+  size = pet.exportBackup(blob, sizeof(blob));
+  EXPECT_TRUE(restored.importBackup(blob, size));
+  EXPECT_EQ(restored.pastCount(), PAST_MAX);
+}
+
 static void testEggHatchesChosenStarter() {
   Pet pet = hatchedPet(4);
 
@@ -1292,6 +1332,7 @@ int main() {
   testPetNeverLeaves();
   testReleaseReturnsToStarterPicker();
   testStarterListIsEveryUnevolvedSpecies();
+  testReleasedPetsStayReadable();
   testNeedsDecaySlowly();
   testBattleRewardsAndProgression();
   testExpeditionStartAndClaim();

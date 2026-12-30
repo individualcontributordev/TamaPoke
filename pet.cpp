@@ -19,7 +19,8 @@ struct __attribute__((packed)) PetBackup {
   uint16_t expeditionSteps;
   uint8_t expeditionBonusItem;
 };
-static_assert(sizeof(PetBackup) <= Pet::BACKUP_MAX_BYTES, "backup buffer too small");
+constexpr uint16_t BACKUP_VERSION_PAST = 3;
+static_assert(sizeof(PetBackup) + PAST_MAX * sizeof(PastPet) <= Pet::BACKUP_MAX_BYTES, "backup buffer too small");
 uint32_t backupChecksum(const uint8_t *data, size_t length) { uint32_t v=2166136261UL; for(size_t i=0;i<length;i++) v=(v^data[i])*16777619UL; return v; }
 }
 
@@ -66,7 +67,22 @@ void Pet::begin() {
   lastTick = millis();
 }
 
+void Pet::recordPast() {
+  PastPet p = {};
+  p.speciesId = speciesId; p.shiny = shiny; p.level = level(); p.bond = bond;
+  p.careMistakes = careMistakes; p.weight = weight;
+  p.geneAtk = geneAtk; p.geneDef = geneDef; p.geneSpe = geneSpe;
+  p.trAtk = trAtk; p.trDef = trDef; p.trSpe = trSpe;
+  p.medals = medals; p.atk = atkStat(); p.def = defStat(); p.spe = speStat();
+  p.ageMinutes = ageMinutes;
+  memcpy(p.nick, nick, sizeof(p.nick));
+  if (pastN == PAST_MAX) memmove(past, past + 1, sizeof(PastPet) * --pastN);
+  past[pastN++] = p;
+  prefs.putBytes("past", past, sizeof(PastPet) * pastN);
+}
+
 void Pet::newEgg() {
+  if (lastEnd == CER_RELEASE && speciesId >= 1) recordPast();  // before anything is reset
   ceremony = CER_NONE;
   ceremonyUntil = 0;
   neglectTicks = 0;
@@ -272,10 +288,42 @@ size_t Pet::exportBackup(uint8_t *out, size_t capacity) const {
   b.streak=streak;b.bestStreak=bestStreak;b.medals=medals;b.totalMedals=totalMedals;b.lastMilestone=lastMilestone;b.gameHi=gameHi;b.strHi=strHi;b.catchHi=catchHi;b.memoHi=memoHi;b.cleanHi=cleanHi;b.typeHi=typeHi;b.battleWins=battleWins;b.battleLosses=battleLosses;b.battleStreak=battleStreak;b.bestBattleStreak=bestBattleStreak;b.dexRewardMask=dexRewardMask;
   memcpy(b.dailyGoalType,dailyGoalType,sizeof(b.dailyGoalType));memcpy(b.dailyGoalProgress,dailyGoalProgress,sizeof(b.dailyGoalProgress));memcpy(b.itemCounts,itemCounts,sizeof(b.itemCounts));memcpy(b.dexReg,dexReg,sizeof(b.dexReg));memcpy(b.dexShinyReg,dexShinyReg,sizeof(b.dexShinyReg));memcpy(b.dexCaught,dexCaught,sizeof(b.dexCaught));memcpy(b.nick,nick,sizeof(b.nick));
   b.expeditionMinutes=expeditionMinutes; b.expeditionSteps=expeditionSteps; b.expeditionBonusItem=expeditionBonusItem;
-  b.checksum=0;b.checksum=backupChecksum(reinterpret_cast<const uint8_t*>(&b),sizeof(b));memcpy(out,&b,sizeof(b));return sizeof(b);
+  // Without records the image stays version 2, which older installers accept.
+  const size_t extra = sizeof(PastPet) * pastN, total = sizeof(b) + extra;
+  if (capacity < total) return 0;
+  if (pastN) { b.version=BACKUP_VERSION_PAST; b.length=total; }
+  memcpy(out,&b,sizeof(b)); memcpy(out+sizeof(b),past,extra);
+  uint32_t sum=backupChecksum(out,total); memcpy(out+8,&sum,4);
+  return total;
 }
 
 bool Pet::importBackup(const uint8_t *data, size_t length) {
+  uint16_t kind = 0;
+  if (data && length >= sizeof(PetBackup)) memcpy(&kind, data + 4, 2);
+  if (kind != BACKUP_VERSION_PAST) return importBase(data, length);  // keeps the records
+  const size_t extra = length - sizeof(PetBackup);
+  uint16_t storedLength; memcpy(&storedLength, data + 6, 2);
+  if (!extra || length > BACKUP_MAX_BYTES || storedLength != length || extra % sizeof(PastPet) || extra / sizeof(PastPet) > PAST_MAX) return false;
+  uint32_t sum, v = 2166136261UL; memcpy(&sum, data + 8, 4);
+  for (size_t i = 0; i < length; i++) v = (v ^ ((i >= 8 && i < 12) ? 0 : data[i])) * 16777619UL;
+  if (v != sum) return false;
+  for (size_t at = sizeof(PetBackup); at < length; at += sizeof(PastPet)) {
+    int16_t dex; memcpy(&dex, data + at, 2);
+    if (dex < 1 || dex > DEX_COUNT) return false;
+  }
+  uint8_t base[sizeof(PetBackup)]; memcpy(base, data, sizeof(base));
+  const uint16_t version = BACKUP_VERSION, baseLength = sizeof(base);
+  memcpy(base + 4, &version, 2); memcpy(base + 6, &baseLength, 2); memset(base + 8, 0, 4);
+  sum = backupChecksum(base, sizeof(base)); memcpy(base + 8, &sum, 4);
+  if (!importBase(base, sizeof(base))) return false;
+  pastN = extra / sizeof(PastPet);
+  memcpy(past, data + sizeof(PetBackup), extra);
+  for (uint8_t i = 0; i < pastN; i++) past[i].nick[sizeof(past[i].nick) - 1] = 0;
+  prefs.putBytes("past", past, extra);
+  return true;
+}
+
+bool Pet::importBase(const uint8_t *data, size_t length) {
   constexpr size_t oldSize = sizeof(PetBackup) - 4;
   if (!data || (length != sizeof(PetBackup) && length != oldSize && length != oldSize - 2)) return false;
   uint8_t raw[sizeof(PetBackup)] = {}; memcpy(raw, data, length);
@@ -1757,6 +1805,11 @@ void Pet::load() {
     expeditionSite = EXP_SITE_NONE;
   }
   prefs.getString("nick", nick, sizeof(nick));
+  size_t pastBytes = prefs.getBytesLength("past");
+  if (pastBytes && pastBytes <= sizeof(past) && pastBytes % sizeof(PastPet) == 0) {
+    prefs.getBytes("past", past, pastBytes);
+    pastN = pastBytes / sizeof(PastPet);
+  }
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
   if (speciesId >= 1) registerSpecies(speciesId);
   ceremony = CER_NONE;

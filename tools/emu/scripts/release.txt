@@ -14,18 +14,31 @@ expect species=1 egg=0 dex=1
 tap 233 128
 wait 3000
 shot 03_home
-hold 233 210 3500
+press 233 210
+wait 18000
+shot 04a_hold_progress
+lift
+hold 233 210 10000
+expect confirm=0          # not long enough
+hold 233 210 30500
 expect confirm=1
 shot 04_release_dialog
 tap 298 276          # NO
 expect confirm=0 species=1 ceremony=0
-hold 233 210 3500
+hold 233 210 30500
 tap 168 276          # YES
 expect ceremony=3
 shot 05_goodbye
 wait 12000
 expect starter=1 egg=1 dex=1 region=255
 shot 06_region_again
+tap 233 370          # RAISED button under the regions
+shot 06b_raised_list
+tap 233 104          # first record
+shot 06c_raised_detail
+tap 233 200          # back to the list
+tap 233 420          # close
+expect starter=1
 tap 233 301          # Hoenn
 expect region=2
 shot 07_hoenn

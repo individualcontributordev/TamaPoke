@@ -12,9 +12,11 @@ A relaxed fork of [ShadowEnemyx/TamaPoke](https://github.com/ShadowEnemyx/TamaPo
 made for small trainers.
 
 - **Your Pokémon never leaves on its own.** Farewell and runaway are disabled.
-- **Release to start again.** Hold your Pokémon for 3 seconds and tap YES. After
+- **Release to start again.** Hold your Pokémon for 30 seconds (a bar fills)
+  and tap YES. After
   the goodbye you pick a new region and starter. The Pokédex, Box, items and
-  steps are kept; the new Pokémon starts fresh.
+  steps are kept; the new Pokémon starts fresh. The last 40
+  released Pokémon stay readable on the RAISED card (swipe up).
 - **Care breaks of 5–6 hours are fine.** FOOD, JOY, ENE and HYG decay once per
   12 game minutes, about 6 h from full to hungry instead of ~1.5 h. Poop is
   rarer, so hygiene falls slower too. Tune it with `CARE_SLOW` in `pet.h`.

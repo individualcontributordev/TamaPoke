@@ -16,6 +16,7 @@ touchscreen, SD card, sound, timing, memory limits or radio.
 | `tap X Y` | touch and lift |
 | `hold X Y MS` | long press |
 | `swipe X1 Y1 X2 Y2` | swipe |
+| `press X Y`, `lift` | touch and keep holding, then let go |
 | `wait MS` | let game time pass (virtual, so it is fast) |
 | `serial TEXT` | send a serial command |
 | `shot NAME` | save a screenshot |

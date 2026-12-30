@@ -428,6 +428,29 @@ const char *dexName(int16_t dex) {
   if (lang >= DEX_LANG_COUNT) lang = LANG_DEFAULT;
   return DEX_NAMES[lang][dex];
 }
+static const char *const STONE_NAMES[LANG_COUNT][6] = {
+  { "PIEDRA FUEGO", "PIEDRA AGUA", "PIEDRA TRUENO", "PIEDRA HOJA", "PIEDRA LUNAR", "PIEDRA SOLAR" },
+  { "FIRE STONE", "WATER STONE", "THUNDER STONE", "LEAF STONE", "MOON STONE", "SUN STONE" },
+  { "PIERRE FEU", "PIERRE EAU", "PIERRE FOUDRE", "PIERRE PLANTE", "PIERRE LUNE", "PIERRE SOLEIL" },
+  { "FEUERSTEIN", "WASSERSTEIN", "DONNERSTEIN", "BLATTSTEIN", "MONDSTEIN", "SONNENSTEIN" },
+  { "PIETRAFOCAIA", "PIETRAIDRICA", "PIETRATUONO", "PIETRAFOGLIA", "PIETRALUNARE", "PIETRASOLARE" },
+  { "PEDRA FOGO", "PEDRA AGUA", "PEDRA TROVAO", "PEDRA FOLHA", "PEDRA LUA", "PEDRA SOL" },
+};
+
+const char *stoneName(uint8_t stone) {
+  return stone >= 1 && stone <= 6 ? STONE_NAMES[gLang][stone - 1] : "";
+}
+
+const char *stoneNeedText(uint8_t stone) {
+  static const char *const ONE[LANG_COUNT] = { "FALTA %s", "NEEDS %s", "IL FAUT %s", "BRAUCHT %s", "SERVE %s", "FALTA %s" };
+  static const char *const ANY[LANG_COUNT] = { "FALTA UNA PIEDRA", "NEEDS A STONE", "IL FAUT UNE PIERRE",
+                                               "BRAUCHT EINEN STEIN", "SERVE UNA PIETRA", "FALTA UMA PEDRA" };
+  static char text[40];
+  if (stone < 1 || stone > 6) return ANY[gLang];
+  snprintf(text, sizeof(text), ONE[gLang], stoneName(stone));
+  return text;
+}
+
 const char *medalName(int i)  { return MED_NAME[gLang][i]; }
 const char *medalLabel(int i) { return MED_LBL[gLang][i]; }
 const char *medalDesc(int i)  { return MED_DSC[gLang][i]; }

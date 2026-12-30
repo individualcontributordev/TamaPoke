@@ -216,6 +216,13 @@ See [CREDITS.md](CREDITS.md) for complete attribution.
 ## Cori and Coralyn
 
 This fork adds its own creatures: **Cori** (#387, Normal), a starter at the
-end of the Hoenn list, evolves at level 10 with 50 bond into the Water,
-Fire or Grass **Coralyn** (#388-390), your choice. Their art is drawn by the
+end of the Hoenn list, evolves with a Water, Fire or Leaf stone into the Water,
+Fire or Grass **Coralyn** (#388-390). Their art, shinies included, is drawn by the
 scripts in `tools/custom_mons/`; `pack.py` writes the sprite files.
+
+## Evolution stones
+
+Fire, Water, Thunder, Leaf, Moon and Sun stones evolve the Pokémon that need
+them in Generations 1 to 3. Every third battle win gives one, preferring a stone
+your current Pokémon can use. Stones are kept between Pokémon (up to 9 of each)
+and are shown on the PROGRESS card. No level is needed; the stone is used up.

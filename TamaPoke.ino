@@ -3036,7 +3036,10 @@ void renderBattle() {
     snprintf(rounds, sizeof(rounds), T(S_ROUNDS_FMT), battleRun.round);
     snprintf(damage, sizeof(damage), T(S_DAMAGE_FMT), battleRun.playerDamageTotal, battleRun.enemyDamageTotal);
     kTextC(rounds, CX, 316, 2, kInk(), 300);
-    kTextC(damage, CX, 336, 2, kSub(), 300);
+    if (battleTurn.playerWon && battleReward.stone)
+      kTextC(stoneName(battleReward.stone), CX, 336, 2, K_GOLD, 300);
+    else
+      kTextC(damage, CX, 336, 2, kSub(), 300);
     if (battleTurn.playerWon) {
       char reward[20];
       battleRewardText(reward, sizeof(reward));
@@ -3832,6 +3835,18 @@ void renderCardMedals() {
 
 // pagina 3: progreso (nivel, evolucion, descuidos) — saca a la luz mecanicas
 // que antes eran invisibles (cuanto falta para subir/evolucionar y por que)
+// evolution stones held, one gem and count per kind
+void drawStoneBag(int y) {
+  static const uint16_t GEM[STONE_COUNT] = { 0xEA87, 0x3D5F, 0xFEA0, 0x4DA9, 0x9CDF, 0xFC40 };
+  for (uint8_t i = 0; i < STONE_COUNT; i++) {
+    int x = 105 + i * 46;
+    gfx->fillCircle(x, y + 7, 8, GEM[i]);
+    char n[4];
+    snprintf(n, sizeof(n), "%u", pet.stoneCount(i + 1));
+    kText(n, x + 12, y, 2, pet.stoneCount(i + 1) ? kInk() : kSub());
+  }
+}
+
 void renderCardProgress() {
   kTitle(T(S_PROGRESS), UI_BAR_OK);
   uint8_t into = pet.ageMinutes % MINUTES_PER_LEVEL;
@@ -3853,6 +3868,8 @@ void renderCardProgress() {
     if (pet.evolutionUnlocked()) {
       if (pet.canEvolveNow()) { evo = T(S_EVO_READY); evoCol = UI_BAR_OK; }
       else { evo = T(S_EVO_BLOCKED); evoCol = UI_BAR_BAD; }
+    } else if (pet.stoneNeeded()) {
+      evo = stoneNeedText(pet.stoneNeeded());
     } else if (pet.level() >= needed) {
       evo = T(pet.evolutionNeedsMoreBond() ? S_EVO_NEED_BOND : S_EVO_BLOCKED);
       evoCol = UI_BAR_BAD;
@@ -3867,8 +3884,9 @@ void renderCardProgress() {
 
   char ms[24];
   snprintf(ms, sizeof(ms), T(S_MISTAKES_FMT), pet.careMistakes);
-  kPanelRect(100, 328, 266, 38, 19);
-  kTextC(ms, CX, 339, 2, pet.careMistakes > 0 ? UI_BAR_BAD : kInk(), 250);
+  kPanelRect(100, 318, 266, 38, 19);
+  kTextC(ms, CX, 329, 2, pet.careMistakes > 0 ? UI_BAR_BAD : kInk(), 250);
+  drawStoneBag(366);
 }
 
 StrId stepRewardTextId(uint8_t index) {
@@ -4653,6 +4671,10 @@ void drawChoiceDialog() {
   (void)t1; (void)t2; (void)c2;
   kPanelRect(73, 156, 320, 188, 26);
   kTextC(q, CX, 174, 3, kInk(), 280);
+  if (choiceKind == 1 && pet.evolutionOptionCount() == 1) {  // say which stone gets used
+    uint8_t stone = pet.stoneFor(pet.evolutionOption(0));
+    if (stone) kChip(CX, 128, stoneName(stone), K_GOLD);
+  }
   kBtn(93, 206, 280, 52, c1, o1, 2);                                          // accion
   kBtn(93, 268, 280, 52, choiceKind == 1 ? kGhost() : UI_BAR_OK, o2, 2);      // mantener/quedaros
 }

@@ -1,4 +1,4 @@
-# Cori, last in the Hoenn list -> hatch -> pick the Fire Coralyn -> shiny
+# Cori, last in the Hoenn list -> hatch -> use a Fire stone -> shiny
 expect starter=1 egg=1 region=255
 tap 233 301          # Hoenn
 expect region=2 page=0
@@ -22,16 +22,23 @@ expect species=387 egg=0
 tap 233 128
 wait 3000
 shot 21_cori_home
-serial LVL 10
-bond 60
+swipe 233 330 233 130    # cards
+swipe 330 200 130 200
+swipe 330 200 130 200
+swipe 330 200 130 200
+swipe 330 200 130 200
+swipe 330 200 130 200
+swipe 330 200 130 200
+wait 500
+shot 22a_progress_needs_stone
+tap 233 420              # close
+stone 1 1                # a fire stone
 wait 2000
 shot 22_cori_ready
 tap 233 204          # evolve button
 wait 1000
+shot 23_stone_dialog
 tap 233 232          # yes
-wait 500
-shot 23_coralyn_choice
-tap 233 195          # second option: Fire
 wait 12000
 expect species=389
 shot 24_fire_home

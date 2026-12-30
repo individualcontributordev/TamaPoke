@@ -106,3 +106,6 @@ const char *medalDesc(int i);  // descripcion larga de medalla
 
 void loadLang();             // lee el idioma de NVS (llamar en setup)
 void setLang(Lang l);        // cambia y persiste el idioma
+
+const char *stoneName(uint8_t stone);  // 1..6
+const char *stoneNeedText(uint8_t stone);  // "NEEDS ...", 7 = any stone

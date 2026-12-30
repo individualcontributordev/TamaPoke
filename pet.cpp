@@ -20,7 +20,8 @@ struct __attribute__((packed)) PetBackup {
   uint8_t expeditionBonusItem;
 };
 constexpr uint16_t BACKUP_VERSION_PAST = 3;
-static_assert(sizeof(PetBackup) + PAST_MAX * sizeof(PastPet) <= Pet::BACKUP_MAX_BYTES, "backup buffer too small");
+constexpr uint16_t BACKUP_VERSION_STONES = 4;
+static_assert(sizeof(PetBackup) + STONE_COUNT + PAST_MAX * sizeof(PastPet) <= Pet::BACKUP_MAX_BYTES, "backup buffer too small");
 uint32_t backupChecksum(const uint8_t *data, size_t length) { uint32_t v=2166136261UL; for(size_t i=0;i<length;i++) v=(v^data[i])*16777619UL; return v; }
 }
 
@@ -288,11 +289,13 @@ size_t Pet::exportBackup(uint8_t *out, size_t capacity) const {
   b.streak=streak;b.bestStreak=bestStreak;b.medals=medals;b.totalMedals=totalMedals;b.lastMilestone=lastMilestone;b.gameHi=gameHi;b.strHi=strHi;b.catchHi=catchHi;b.memoHi=memoHi;b.cleanHi=cleanHi;b.typeHi=typeHi;b.battleWins=battleWins;b.battleLosses=battleLosses;b.battleStreak=battleStreak;b.bestBattleStreak=bestBattleStreak;b.dexRewardMask=dexRewardMask;
   memcpy(b.dailyGoalType,dailyGoalType,sizeof(b.dailyGoalType));memcpy(b.dailyGoalProgress,dailyGoalProgress,sizeof(b.dailyGoalProgress));memcpy(b.itemCounts,itemCounts,sizeof(b.itemCounts));memcpy(b.dexReg,dexReg,sizeof(b.dexReg));memcpy(b.dexShinyReg,dexShinyReg,sizeof(b.dexShinyReg));memcpy(b.dexCaught,dexCaught,sizeof(b.dexCaught));memcpy(b.nick,nick,sizeof(b.nick));
   b.expeditionMinutes=expeditionMinutes; b.expeditionSteps=expeditionSteps; b.expeditionBonusItem=expeditionBonusItem;
-  // Without records the image stays version 2, which older installers accept.
-  const size_t extra = sizeof(PastPet) * pastN, total = sizeof(b) + extra;
+  // Without stones or records the image stays version 2, which older installers accept.
+  bool anyStone = false;
+  for (uint8_t i = 0; i < STONE_COUNT; i++) anyStone |= stones[i] != 0;
+  const size_t mid = anyStone ? STONE_COUNT : 0, extra = sizeof(PastPet) * pastN, total = sizeof(b) + mid + extra;
   if (capacity < total) return 0;
-  if (pastN) { b.version=BACKUP_VERSION_PAST; b.length=total; }
-  memcpy(out,&b,sizeof(b)); memcpy(out+sizeof(b),past,extra);
+  if (anyStone || pastN) { b.version=anyStone ? BACKUP_VERSION_STONES : BACKUP_VERSION_PAST; b.length=total; }
+  memcpy(out,&b,sizeof(b)); memcpy(out+sizeof(b),stones,mid); memcpy(out+sizeof(b)+mid,past,extra);
   uint32_t sum=backupChecksum(out,total); memcpy(out+8,&sum,4);
   return total;
 }
@@ -300,14 +303,19 @@ size_t Pet::exportBackup(uint8_t *out, size_t capacity) const {
 bool Pet::importBackup(const uint8_t *data, size_t length) {
   uint16_t kind = 0;
   if (data && length >= sizeof(PetBackup)) memcpy(&kind, data + 4, 2);
-  if (kind != BACKUP_VERSION_PAST) return importBase(data, length);  // keeps the records
-  const size_t extra = length - sizeof(PetBackup);
+  // older images keep the records and stones already on the board
+  if (kind != BACKUP_VERSION_PAST && kind != BACKUP_VERSION_STONES) return importBase(data, length);
+  const size_t head = sizeof(PetBackup) + (kind == BACKUP_VERSION_STONES ? STONE_COUNT : 0);
+  if (length < head) return false;
+  const size_t extra = length - head;
   uint16_t storedLength; memcpy(&storedLength, data + 6, 2);
-  if (!extra || length > BACKUP_MAX_BYTES || storedLength != length || extra % sizeof(PastPet) || extra / sizeof(PastPet) > PAST_MAX) return false;
+  if ((kind == BACKUP_VERSION_PAST && !extra) || length > BACKUP_MAX_BYTES || storedLength != length || extra % sizeof(PastPet) || extra / sizeof(PastPet) > PAST_MAX) return false;
   uint32_t sum, v = 2166136261UL; memcpy(&sum, data + 8, 4);
   for (size_t i = 0; i < length; i++) v = (v ^ ((i >= 8 && i < 12) ? 0 : data[i])) * 16777619UL;
   if (v != sum) return false;
-  for (size_t at = sizeof(PetBackup); at < length; at += sizeof(PastPet)) {
+  for (size_t at = sizeof(PetBackup); at < head; at++)
+    if (data[at] > STONE_MAX) return false;
+  for (size_t at = head; at < length; at += sizeof(PastPet)) {
     int16_t dex; memcpy(&dex, data + at, 2);
     if (dex < 1 || dex > DEX_COUNT) return false;
   }
@@ -316,10 +324,16 @@ bool Pet::importBackup(const uint8_t *data, size_t length) {
   memcpy(base + 4, &version, 2); memcpy(base + 6, &baseLength, 2); memset(base + 8, 0, 4);
   sum = backupChecksum(base, sizeof(base)); memcpy(base + 8, &sum, 4);
   if (!importBase(base, sizeof(base))) return false;
-  pastN = extra / sizeof(PastPet);
-  memcpy(past, data + sizeof(PetBackup), extra);
-  for (uint8_t i = 0; i < pastN; i++) past[i].nick[sizeof(past[i].nick) - 1] = 0;
-  prefs.putBytes("past", past, extra);
+  if (kind == BACKUP_VERSION_STONES) {
+    memcpy(stones, data + sizeof(PetBackup), STONE_COUNT);
+    prefs.putBytes("stones", stones, sizeof(stones));
+  }
+  if (extra) {
+    pastN = extra / sizeof(PastPet);
+    memcpy(past, data + head, extra);
+    for (uint8_t i = 0; i < pastN; i++) past[i].nick[sizeof(past[i].nick) - 1] = 0;
+    prefs.putBytes("past", past, extra);
+  }
   return true;
 }
 
@@ -776,7 +790,12 @@ void Pet::hatch() {
 
 // Los niveles y condiciones de evolucion viven en EVOLUTION_RULES para poder
 // representar ramas y evoluciones de amistad/RTC sin romper partidas antiguas.
+static uint8_t ruleStone(const EvolutionRule &rule) {
+  return rule.condition >= EVO_STONE_FIRE ? rule.condition - EVO_STONE_FIRE + 1 : 0;
+}
+
 static uint8_t evolutionNeedLevel(const Pet &pet, const EvolutionRule &rule) {
+  if (ruleStone(rule)) return rule.minLevel;  // care mistakes do not delay a stone
   uint16_t need = (uint16_t)rule.minLevel + pet.careMistakes;
   if (need > 100) need = 100;
   return (uint8_t)need;
@@ -785,6 +804,7 @@ static uint8_t evolutionNeedLevel(const Pet &pet, const EvolutionRule &rule) {
 static bool evolutionRuleReady(const Pet &pet, const EvolutionRule &rule) {
   uint8_t need = evolutionNeedLevel(pet, rule);
   if (pet.level() < need) return false;
+  if (ruleStone(rule)) return pet.stoneCount(ruleStone(rule)) > 0;
   switch (rule.condition) {
     case EVO_BOND:
       return pet.bond >= 50;
@@ -873,6 +893,7 @@ bool Pet::evolutionLevelReached() const {
   for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++) {
     const EvolutionRule &rule = EVOLUTION_RULES[i];
     if (rule.from != speciesId) continue;
+    if (ruleStone(rule) && !stoneCount(ruleStone(rule))) continue;
     if (level() >= evolutionNeedLevel(*this, rule)) return true;
   }
   return false;
@@ -923,8 +944,46 @@ void Pet::resetEvolutionDeferral() {
   evoDeclinedAge = 0;
 }
 
+uint8_t Pet::stoneFor(int16_t target) const {
+  for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++) {
+    const EvolutionRule &rule = EVOLUTION_RULES[i];
+    if (rule.from == speciesId && rule.to == target) return ruleStone(rule);
+  }
+  return 0;
+}
+
+uint8_t Pet::stoneNeeded() const {
+  uint8_t need = 0;
+  for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++) {
+    const EvolutionRule &rule = EVOLUTION_RULES[i];
+    if (rule.from != speciesId || !ruleStone(rule)) continue;
+    if (need && need != ruleStone(rule)) return STONE_SEVERAL;
+    need = ruleStone(rule);
+  }
+  return need;
+}
+
+// A stone the current Pokemon can use and has none of, else any with room.
+uint8_t Pet::awardStone() {
+  uint8_t pick[STONE_COUNT], n = 0;
+  for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++) {
+    const EvolutionRule &rule = EVOLUTION_RULES[i];
+    uint8_t stone = ruleStone(rule);
+    if (rule.from == speciesId && stone && !stones[stone - 1] && n < STONE_COUNT) pick[n++] = stone;
+  }
+  if (!n)
+    for (uint8_t s = 1; s <= STONE_COUNT; s++)
+      if (stones[s - 1] < STONE_MAX) pick[n++] = s;
+  if (!n) return 0;
+  uint8_t stone = pick[random(n)];
+  stones[stone - 1]++;
+  resetEvolutionDeferral();  // offer the evolution again right away
+  return stone;
+}
+
 void Pet::evolveTo(int16_t target) {
   if (!canEvolveTo(target)) return;
+  if (uint8_t stone = stoneFor(target)) stones[stone - 1]--;
   prevSpeciesId = speciesId;
   speciesId = target;
   registerSpecies(speciesId);
@@ -1378,6 +1437,7 @@ BattleReward Pet::applyBattleWin(int16_t wildDex, bool closeWin) {
     trSpe = clamp100((int)trSpe + reward.amount);
   }
   battleWins++;
+  if (battleWins % STONE_EVERY_WINS == 0) reward.stone = awardStone();
   battleStreak++;
   if (battleStreak > bestBattleStreak) bestBattleStreak = battleStreak;
   joy = clamp100((int)joy + 8 + (closeWin ? 4 : 0));
@@ -1652,6 +1712,7 @@ void Pet::save() {
   prefs.putUShort("clhi", cleanHi);
   prefs.putUShort("tyhi", typeHi);
   prefs.putUShort("bwin", battleWins);
+  prefs.putBytes("stones", stones, sizeof(stones));
   prefs.putUShort("bloss", battleLosses);
   prefs.putUShort("bstk", battleStreak);
   prefs.putUShort("bbstk", bestBattleStreak);
@@ -1748,6 +1809,7 @@ void Pet::load() {
   cleanHi = prefs.getUShort("clhi", 0);
   typeHi = prefs.getUShort("tyhi", 0);
   battleWins = prefs.getUShort("bwin", 0);
+  if (prefs.getBytesLength("stones") == sizeof(stones)) prefs.getBytes("stones", stones, sizeof(stones));
   battleLosses = prefs.getUShort("bloss", 0);
   battleStreak = prefs.getUShort("bstk", 0);
   bestBattleStreak = prefs.getUShort("bbstk", 0);

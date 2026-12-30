@@ -107,7 +107,13 @@ enum BattleRewardStat : uint8_t {
   BATTLE_REWARD_SPE,
 };
 
+constexpr uint8_t STONE_COUNT = 6;  // 1 fire, 2 water, 3 thunder, 4 leaf, 5 moon, 6 sun
+constexpr uint8_t STONE_MAX = 9;
+constexpr uint8_t STONE_EVERY_WINS = 3;
+constexpr uint8_t STONE_SEVERAL = 7;  // stoneNeeded(): more than one would work
+
 struct BattleReward {
+  uint8_t stone = 0;  // evolution stone won with this battle, 0 = none
   BattleRewardStat stat = BATTLE_REWARD_NONE;
   uint8_t amount = 0;
 };
@@ -306,6 +312,10 @@ public:
   uint8_t evolutionRequiredLevelFor(int16_t target) const;
   bool canEvolveTo(int16_t target) const;
   void evolveTo(int16_t target);  // transforma a un objetivo elegido
+  uint8_t stones[STONE_COUNT] = { 0 };
+  uint8_t stoneCount(uint8_t stone) const { return stone >= 1 && stone <= STONE_COUNT ? stones[stone - 1] : 0; }
+  uint8_t stoneNeeded() const;                 // for the current species, 0 = none
+  uint8_t stoneFor(int16_t target) const;      // stone that evolving to target uses
   void evolve();                  // compatibilidad: elige una opcion disponible
   bool canFarewellNow() const;  // forma final + 7 dias: lista para despedirse (boton)
   bool canRunawayNow() const;   // abandono total 1h: lista para escaparse (boton triste)
@@ -406,6 +416,7 @@ private:
   PastPet past[PAST_MAX] = {};  // oldest first
   uint8_t pastN = 0;
   void recordPast();
+  uint8_t awardStone();
   bool starterPick = false;     // primera partida: esperando que el jugador elija inicial
   uint8_t neglectTicks = 0;
   uint16_t goodTicks = 0;  // racha bien cuidado: forja la DEF

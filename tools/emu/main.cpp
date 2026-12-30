@@ -65,6 +65,7 @@ int main() {
     else if (cmd == "swipe") { in >> x >> y >> x2 >> y2; press(x, y); run(60); g_touchX = x2; g_touchY = y2; run(100); lift(); }
     else if (cmd == "wait") { in >> x; run(x); }
     else if (cmd == "shiny") { in >> x; pet.shiny = x != 0; }
+    else if (cmd == "stone") { int k, n; in >> k >> n; if (k >= 1 && k <= STONE_COUNT) pet.stones[k - 1] = n; }
     else if (cmd == "bond") { in >> x; pet.bond = x; }
     else if (cmd == "serial") { std::getline(in, a); g_line = a.substr(1); run(200); }
     else if (cmd == "shot") { in >> a; shot(a); }

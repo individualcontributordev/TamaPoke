@@ -117,22 +117,40 @@ static void testReleasedPetsStayReadable() {
   EXPECT_EQ(restored.pastCount(), PAST_MAX);
 }
 
-static void testCoriEvolvesIntoAChosenCoralyn() {
+static void testCoriEvolvesWithAStone() {
   constexpr int16_t CORI = 387;
   EXPECT_EQ(starterAt(2, starterCount(2) - 1), CORI);  // last of the Hoenn list
-  EXPECT_EQ(starterCount(2), 76);
-  for (int16_t form = CORI + 1; form <= DEX_COUNT; form++) {
+  const uint8_t stoneOf[] = {2, 1, 4};  // water, fire, leaf
+  for (int i = 0; i < 3; i++) {
     Pet pet = hatchedPet(CORI);
-    pet.bond = 49;
-    pet.ageMinutes = 20 * MINUTES_PER_LEVEL;
+    pet.bond = 100;
     EXPECT_EQ(pet.evolutionOptionCount(), 0);
-    pet.bond = 50;
-    EXPECT_EQ(pet.evolutionOptionCount(), 3);
-    EXPECT_TRUE(pet.canEvolveTo(form));
-    pet.evolveTo(form);
-    EXPECT_EQ(pet.speciesId, form);
-    EXPECT_TRUE(pet.isRegistered(form));
+    EXPECT_EQ(pet.stoneNeeded(), STONE_SEVERAL);
+    EXPECT_TRUE(!pet.wantEvolveButton());
+    pet.stones[stoneOf[i] - 1] = 2;
+    EXPECT_TRUE(pet.wantEvolveButton());
+    EXPECT_EQ(pet.evolutionOptionCount(), 1);
+    pet.evolveTo(CORI + 1 + i);
+    EXPECT_EQ(pet.speciesId, CORI + 1 + i);
+    EXPECT_EQ(pet.stoneCount(stoneOf[i]), 1);
   }
+}
+
+static void testBattleWinsGiveUsableStones() {
+  Pet pet = hatchedPet(25);  // Pikachu needs a thunder stone
+  pet.careMistakes = 40;
+  uint8_t won = 0;
+  for (int i = 0; i < STONE_EVERY_WINS; i++) won = pet.applyBattleWin(1, false).stone;
+  EXPECT_EQ(won, 3);
+  EXPECT_EQ(pet.stoneCount(3), 1);
+  EXPECT_TRUE(pet.evolutionUnlocked());
+
+  uint8_t blob[Pet::BACKUP_MAX_BYTES] = {};
+  size_t size = pet.exportBackup(blob, sizeof(blob));
+  Pet restored;
+  EXPECT_TRUE(!restored.importBackup(blob, size - 1));
+  EXPECT_TRUE(restored.importBackup(blob, size));
+  EXPECT_EQ(restored.stoneCount(3), 1);
 }
 
 static void testEggHatchesChosenStarter() {
@@ -1090,8 +1108,9 @@ static void testGen2EvolutionBranches() {
   Pet eevee = hatchedPet(133);
   eevee.ageMinutes = 30 * MINUTES_PER_LEVEL;
   eevee.bond = 50;
+  eevee.stones[0] = eevee.stones[1] = eevee.stones[2] = 1;  // fire, water, thunder
   eevee.lastSeenEpoch = 1767276000UL;  // daytime
-  EXPECT_EQ(eevee.evolutionOptionCount(), 4);
+  EXPECT_EQ(eevee.evolutionOptionCount(), 4);  // three stones and one bond form
   EXPECT_TRUE(hasEvolutionTarget(eevee, 134));
   EXPECT_TRUE(hasEvolutionTarget(eevee, 135));
   EXPECT_TRUE(hasEvolutionTarget(eevee, 136));
@@ -1099,7 +1118,7 @@ static void testGen2EvolutionBranches() {
   EXPECT_TRUE(!hasEvolutionTarget(eevee, 197));
 
   eevee.lastSeenEpoch = 1767225600UL;  // night
-  EXPECT_EQ(eevee.evolutionOptionCount(), 4);
+  EXPECT_EQ(eevee.evolutionOptionCount(), 4);  // three stones and one bond form
   EXPECT_TRUE(hasEvolutionTarget(eevee, 197));
   EXPECT_TRUE(!hasEvolutionTarget(eevee, 196));
 
@@ -1351,7 +1370,8 @@ int main() {
   testReleaseReturnsToStarterPicker();
   testStarterListIsEveryUnevolvedSpecies();
   testReleasedPetsStayReadable();
-  testCoriEvolvesIntoAChosenCoralyn();
+  testCoriEvolvesWithAStone();
+  testBattleWinsGiveUsableStones();
   testNeedsDecaySlowly();
   testBattleRewardsAndProgression();
   testExpeditionStartAndClaim();

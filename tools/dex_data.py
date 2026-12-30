@@ -1110,28 +1110,44 @@ EVOLUTION_RULE_OVERRIDES = {
     175: [(176, 10, 'BOND')],      # Togepi -> Togetic
     236: [(106, 20, 'ATK_GT_DEF'), (107, 20, 'DEF_GT_ATK'),
           (237, 20, 'ATK_EQ_DEF')],
-    271: [(272, 30, 'LEVEL')],
-    274: [(275, 30, 'LEVEL')],
     298: [(183, 10, 'BOND')],
-    300: [(301, 30, 'LEVEL')],
     349: [(350, 30, 'BOND')],
     366: [(367, 40, 'LEVEL')],
-    387: [(388, 10, 'BOND'), (389, 10, 'BOND'), (390, 10, 'BOND')],  # Cori, player picks
+    # Stone evolutions (no level needed, the stone is used up)
+    25: [(26, 1, 'THUNDER_STONE')],
+    30: [(31, 1, 'MOON_STONE')],
+    33: [(34, 1, 'MOON_STONE')],
+    35: [(36, 1, 'MOON_STONE')],
+    37: [(38, 1, 'FIRE_STONE')],
+    39: [(40, 1, 'MOON_STONE')],
+    44: [(45, 1, 'LEAF_STONE')],
+    58: [(59, 1, 'FIRE_STONE')],
+    61: [(62, 1, 'WATER_STONE')],
+    70: [(71, 1, 'LEAF_STONE')],
+    90: [(91, 1, 'WATER_STONE')],
+    102: [(103, 1, 'LEAF_STONE')],
+    120: [(121, 1, 'WATER_STONE')],
+    133: [(134, 1, 'WATER_STONE')],
+    191: [(192, 1, 'SUN_STONE')],
+    271: [(272, 1, 'WATER_STONE')],
+    274: [(275, 1, 'LEAF_STONE')],
+    300: [(301, 1, 'MOON_STONE')],
+    387: [(388, 1, 'WATER_STONE'), (389, 1, 'FIRE_STONE'), (390, 1, 'LEAF_STONE')],  # Cori
 }
 
 # Additional Gen-2 branches and item/trade replacements. The project has no
 # item or link-trade inventory, so those triggers use a level equivalent.
 EVOLUTION_EXTRA = [
     (42, 169, 30, 'BOND'),        # Golbat -> Crobat
-    (44, 182, 36, 'LEVEL'),       # Gloom -> Bellossom
+    (44, 182, 1, 'SUN_STONE'),        # Gloom -> Bellossom
     (61, 186, 36, 'LEVEL'),       # Poliwhirl -> Politoed
     (79, 199, 37, 'LEVEL'),       # Slowpoke -> Slowking
     (95, 208, 30, 'LEVEL'),       # Onix -> Steelix
     (113, 242, 30, 'BOND'),       # Chansey -> Blissey
     (117, 230, 42, 'LEVEL'),       # Seadra -> Kingdra
     (123, 212, 30, 'LEVEL'),       # Scyther -> Scizor
-    (133, 135, 30, 'LEVEL'),       # Eevee -> Jolteon
-    (133, 136, 30, 'LEVEL'),       # Eevee -> Flareon
+    (133, 135, 1, 'THUNDER_STONE'),       # Eevee -> Jolteon
+    (133, 136, 1, 'FIRE_STONE'),       # Eevee -> Flareon
     (133, 196, 30, 'DAY_BOND'),    # Eevee -> Espeon
     (133, 197, 30, 'NIGHT_BOND'),  # Eevee -> Umbreon
     (137, 233, 30, 'LEVEL'),       # Porygon -> Porygon2

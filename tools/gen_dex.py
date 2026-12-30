@@ -73,7 +73,9 @@ def main():
         "};\n\n"
         "enum EvolutionCondition : uint8_t {\n"
         "  EVO_LEVEL = 0, EVO_BOND, EVO_DAY_BOND, EVO_NIGHT_BOND,\n"
-        "  EVO_ATK_GT_DEF, EVO_DEF_GT_ATK, EVO_ATK_EQ_DEF\n"
+        "  EVO_ATK_GT_DEF, EVO_DEF_GT_ATK, EVO_ATK_EQ_DEF,\n"
+        "  // the stones stay last and in this order (stone 1..6)\n"
+        "  EVO_STONE_FIRE, EVO_STONE_WATER, EVO_STONE_THUNDER, EVO_STONE_LEAF, EVO_STONE_MOON, EVO_STONE_SUN\n"
         "};\n"
         "struct EvolutionRule {\n"
         "  uint16_t from;\n"
@@ -104,6 +106,12 @@ def main():
         'DAY_BOND': 'EVO_DAY_BOND', 'NIGHT_BOND': 'EVO_NIGHT_BOND',
         'ATK_GT_DEF': 'EVO_ATK_GT_DEF', 'DEF_GT_ATK': 'EVO_DEF_GT_ATK',
         'ATK_EQ_DEF': 'EVO_ATK_EQ_DEF',
+        'FIRE_STONE': 'EVO_STONE_FIRE',
+        'WATER_STONE': 'EVO_STONE_WATER',
+        'THUNDER_STONE': 'EVO_STONE_THUNDER',
+        'LEAF_STONE': 'EVO_STONE_LEAF',
+        'MOON_STONE': 'EVO_STONE_MOON',
+        'SUN_STONE': 'EVO_STONE_SUN',
     }
     evolved = {rule[1] for rule in rules}
     rarities = []

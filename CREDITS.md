@@ -46,3 +46,8 @@ The AXP2101 charging configuration issue was spotted through ShadowEnemyx's
 hardware test video: [TikTok](https://pro.tiktok.com/t/ZGdxJB3nr/).
 
 TamaPoke's own code (firmware and tools) is original work.
+
+## Emulator
+
+`tools/emu/` is partly adapted from [DylanPDao/TamaPoke](https://github.com/DylanPDao/TamaPoke)
+(MIT); its font is from Adafruit_GFX (BSD). See `tools/emu/README.md`.

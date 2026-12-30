@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const html = fs.readFileSync(new URL('../web/dev.html', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../web/dev.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const match = html.match(/<script>\n([\s\S]*?)<\/script>/);
 assert(match, 'inline dev installer script not found');
 assert(match[1].includes("loadBundles(['sprites.pak', 'sprites-gen3-update.pak']"),
@@ -123,9 +123,9 @@ assert.equal(result.writeAborted, true);
 assert.equal(result.writePortClosed, true);
 assert.equal(result.writeDisconnected, true);
 
-const releaseHtml = fs.readFileSync(new URL('../web/release-gen3.html', import.meta.url), 'utf8');
-const releaseScript = fs.readFileSync(new URL('../web/installer-gen3.js', import.meta.url), 'utf8');
-const publicHtml = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+const releaseHtml = fs.readFileSync(new URL('../web/release-gen3.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const releaseScript = fs.readFileSync(new URL('../web/installer-gen3.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const publicHtml = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 assert(publicHtml.includes('id="backup"') && publicHtml.includes('id="restore"'),
        'public installer must expose complete save backup and restore controls');
 assert(releaseScript.includes("SAVEGET\\n") && releaseScript.includes('SAVEPUT ${data.length}\\n'),

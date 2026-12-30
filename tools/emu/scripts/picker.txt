@@ -1,0 +1,30 @@
+# the picker: pages, back button, swipes, and an egg left waiting
+tap 233 223          # Johto
+expect region=1 page=0
+shot 10_johto_first
+tap 333 386          # next
+expect page=1
+tap 133 386          # previous
+expect page=0
+swipe 330 200 130 200
+expect page=1
+swipe 130 200 330 200
+expect page=0
+tap 233 386          # back to regions
+expect region=255
+wait 400000          # longer than the 3 minute auto-hatch
+expect starter=1 egg=1
+serial HATCH         # must not hatch without a starter
+expect egg=1
+tap 233 223          # first tap only wakes the dimmed screen
+tap 233 223
+expect region=1 page=0
+tap 333 386
+tap 333 386
+tap 333 386
+tap 333 386
+tap 333 386
+tap 333 386
+tap 333 386          # already on the last page
+expect page=6
+shot 11_johto_last

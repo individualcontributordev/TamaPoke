@@ -1,0 +1,38 @@
+# first boot -> starter -> release (NO, then YES) -> new starter
+expect starter=1 egg=1 region=255
+shot 01_first_boot
+tap 233 145          # Kanto
+expect region=0 page=0
+shot 02_picker
+tap 133 128          # first cell: Bulbasaur
+expect starter=0
+tap 233 233
+tap 233 233
+tap 233 233
+wait 8000
+expect species=1 egg=0 dex=1
+tap 233 128
+wait 3000
+shot 03_home
+hold 233 210 3500
+expect confirm=1
+shot 04_release_dialog
+tap 298 276          # NO
+expect confirm=0 species=1 ceremony=0
+hold 233 210 3500
+tap 168 276          # YES
+expect ceremony=3
+shot 05_goodbye
+wait 12000
+expect starter=1 egg=1 dex=1 region=255
+shot 06_region_again
+tap 233 301          # Hoenn
+expect region=2
+shot 07_hoenn
+tap 133 128          # Treecko
+tap 233 233
+tap 233 233
+tap 233 233
+wait 8000
+expect species=252 dex=2
+shot 08_new_pet

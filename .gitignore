@@ -25,3 +25,6 @@ web/firmware/tamapoke-*.bin
 
 # CI output (tools/build_pages.sh)
 _site/
+
+# emulator build output, sprites and screenshots
+tools/emu/out/
